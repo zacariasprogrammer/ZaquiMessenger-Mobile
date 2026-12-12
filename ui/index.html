@@ -230,7 +230,8 @@
 'use strict';
 // ZaquiMessenger Mobile — one UI for iOS, Android, and web.
 // Same account everywhere: log in on any device, messages sync through the server.
-const SERVER = location.protocol.startsWith('http')
+// Works from anywhere: EthioDeploy /app, GitHub Pages, or bundled in the app.
+const SERVER = location.hostname.endsWith('ethiodeploy.app')
   ? location.origin
   : 'https://zaquimessengermobile-server.ethiodeploy.app';
 const WS_URL = SERVER.replace(/^http/, 'ws') + '/ws';
