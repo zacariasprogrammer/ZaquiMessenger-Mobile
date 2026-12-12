@@ -152,11 +152,17 @@
     overflow: hidden;
   }
   #call-overlay.active { display: flex; }
+  #remote-video-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; display: none;
+    filter: blur(42px) brightness(0.55); transform: scale(1.25);
+  }
   #remote-video {
     position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: cover; background: #05050e; display: none;
+    object-fit: contain; background: transparent; display: none;
   }
-  #call-overlay.has-video #remote-video { display: block; }
+  #call-overlay.has-video #remote-video,
+  #call-overlay.has-video #remote-video-bg { display: block; }
   #local-video {
     position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top));
     width: 118px; height: 158px; object-fit: cover; border-radius: 18px;
@@ -279,6 +285,7 @@
 
   <!-- Call overlay -->
   <div id="call-overlay">
+    <video id="remote-video-bg" autoplay playsinline muted></video>
     <video id="remote-video" autoplay playsinline></video>
     <video id="local-video" autoplay playsinline muted></video>
     <div class="call-info">
@@ -807,7 +814,9 @@ async function makePeerConnection() {
   pc.ontrack = (e) => {
     if (e.track.kind === 'video') {
       $('remote-video').srcObject = e.streams[0];
+      $('remote-video-bg').srcObject = e.streams[0];
       $('remote-video').play().catch(() => {});
+      $('remote-video-bg').play().catch(() => {});
       $('call-overlay').classList.add('has-video');
     } else {
       $('remote-audio').srcObject = e.streams[0];
@@ -922,6 +931,7 @@ function endCall(message) {
   if (localStream) { localStream.getTracks().forEach((tr) => tr.stop()); localStream = null; }
   $('remote-audio').srcObject = null;
   $('remote-video').srcObject = null;
+  $('remote-video-bg').srcObject = null;
   $('local-video').srcObject = null;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   hideCallOverlay();
