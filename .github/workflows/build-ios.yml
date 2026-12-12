@@ -1,0 +1,60 @@
+name: Build iOS IPA
+
+# GitHub's Mac builds the app — no Xcode or SDK needed on your computer.
+# Download the finished IPA from the run's Artifacts, then install
+# it with SideStore.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "ui/**"
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bundle the latest UI into the app
+        run: cp ui/index.html ios/ZaquiMessengerMobile/index.html
+
+      - name: Generate app icon
+        run: |
+          pip3 install --quiet pillow
+          python3 ios/make-icon.py
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned, for SideStore)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project ZaquiMessengerMobile.xcodeproj \
+            -scheme ZaquiMessengerMobile \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/ZaquiMessengerMobile.app Payload/
+          zip -r ZaquiMessengerMobile.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZaquiMessengerMobile-IPA
+          path: ios/ZaquiMessengerMobile.ipa
