@@ -870,17 +870,9 @@ async function getMedia(video) {
   }
   localStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    video: video ? { facingMode, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24 } } : false,
+    video: video ? { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } } : false,
   });
   for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
-  const vSender = pc.getSenders().find((snd) => snd.track && snd.track.kind === 'video');
-  if (vSender) {
-    const params = vSender.getParameters();
-    if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-    params.encodings[0].maxBitrate = 900000;
-    params.degradationPreference = 'balanced';
-    vSender.setParameters(params).catch(() => {});
-  }
   if (video) {
     $('local-video').srcObject = localStream;
     $('local-video').play().catch(() => {});
@@ -1059,7 +1051,7 @@ $('call-flip').addEventListener('click', async () => {
   facingMode = facingMode === 'user' ? 'environment' : 'user';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24 } },
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     });
     const newTrack = stream.getVideoTracks()[0];
