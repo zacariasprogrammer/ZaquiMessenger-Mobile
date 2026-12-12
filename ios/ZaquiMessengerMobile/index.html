@@ -672,8 +672,21 @@ async function getIceServers() {
 }
 
 async function makePeerConnection() {
-  const iceServers = await getIceServers();
-  pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'relay' });
+  const raw = await getIceServers();
+  // Sanitize: one malformed TURN URL makes the browser reject the
+  // whole connection, so drop anything that is not a clean stun/turn URL.
+  const iceServers = [];
+  for (const entry of raw) {
+    const urls = (Array.isArray(entry.urls) ? entry.urls : [entry.urls])
+      .map((u) => String(u).trim().replace(/^["']|["']$/g, ''))
+      .filter((u) => /^(stun|turn|turns):/.test(u));
+    if (urls.length) iceServers.push({ ...entry, urls });
+  }
+  try {
+    pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'relay' });
+  } catch (e) {
+    pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'all' });
+  }
   pc.onicecandidate = (e) => {
     if (e.candidate && callPeer) {
       wsSend({ type: 'call', to: callPeer.id, data: { kind: 'ice', candidate: e.candidate } });
@@ -702,6 +715,9 @@ async function makePeerConnection() {
 }
 
 async function getMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('No mic API here — needs HTTPS in a real browser tab');
+  }
   localStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     video: false,
@@ -724,7 +740,7 @@ async function startCall(contact) {
     startRing();
     if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
   } catch (err) {
-    endCall('Mic blocked — allow microphone access');
+    endCall('Call failed: ' + (err.name || '') + ' ' + err.message);
   }
 }
 
@@ -745,7 +761,7 @@ async function acceptCall() {
     wsSend({ type: 'call', to: callPeer.id, data: { kind: 'answer', sdp: pc.localDescription } });
     if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
   } catch (err) {
-    endCall('Mic blocked — allow microphone access');
+    endCall('Call failed: ' + (err.name || '') + ' ' + err.message);
   }
 }
 
