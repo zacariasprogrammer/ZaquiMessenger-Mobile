@@ -626,6 +626,7 @@ let callTimer = null;
 let ringCtx = null;
 let ringInterval = null;
 let wakeLock = null;
+let connectTimeout = null;
 
 function startRing() {
   stopRing();
@@ -696,6 +697,14 @@ async function makePeerConnection() {
     $('remote-audio').srcObject = e.streams[0];
     $('remote-audio').play().catch(() => {});
   };
+  pc.oniceconnectionstatechange = () => {
+    if (!pc) return;
+    if (pc.iceConnectionState === 'failed') {
+      endCall('Connection failed — relay unreachable. Check TURN settings.');
+    } else if (pc.iceConnectionState === 'checking' && callState !== 'active') {
+      $('call-status').textContent = 'Connecting… (finding relay)';
+    }
+  };
   pc.onconnectionstatechange = () => {
     if (!pc) return;
     if (pc.connectionState === 'connected' && callState !== 'active') {
@@ -759,13 +768,25 @@ async function acceptCall() {
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     wsSend({ type: 'call', to: callPeer.id, data: { kind: 'answer', sdp: pc.localDescription } });
+    armConnectTimeout();
     if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
   } catch (err) {
     endCall('Call failed: ' + (err.name || '') + ' ' + err.message);
   }
 }
 
+function armConnectTimeout() {
+  clearTimeout(connectTimeout);
+  connectTimeout = setTimeout(() => {
+    if (callState === 'outgoing' || callState === 'incoming') return; // still ringing
+    if (callState !== 'active' || !callStartedAt) {
+      endCall('Could not connect — relay problem. Try again.');
+    }
+  }, 25000);
+}
+
 function endCall(message) {
+  clearTimeout(connectTimeout);
   const wasActive = callState !== 'idle';
   callState = 'idle';
   callPeer = null;
@@ -800,6 +821,7 @@ async function onCallSignal(msg) {
       pendingIce = [];
       stopRing();
       showCallOverlay('Connecting…');
+      armConnectTimeout();
     }
   } else if (data.kind === 'ice') {
     if (pc && pc.remoteDescription) {
