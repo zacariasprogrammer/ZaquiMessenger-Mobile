@@ -160,6 +160,34 @@
     transition: all 0.25s; z-index: 60; max-width: 88%; text-align: center;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- Desktop: two-pane layout ---------- */
+  @media (min-width: 900px) {
+    #app { max-width: none; }
+    body.in-app #app { flex-direction: row; }
+    body.in-app #home-screen {
+      display: flex; width: 370px; flex: none;
+      border-right: 1px solid var(--border);
+    }
+    body.in-app #chat-screen { display: flex; flex: 1; min-width: 0; }
+    body.in-app #back-btn { display: none; }
+    body:not(.chat-open) #chat-screen .composer,
+    body:not(.chat-open) #call-btn { display: none; }
+    .contact:hover { background: var(--panel2); }
+    .msg { max-width: 62%; }
+    #auth-screen {
+      max-width: 440px; margin: auto; width: 100%;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 24px; padding: 40px 34px; flex: none;
+    }
+    .logo { font-size: 46px; }
+    ::-webkit-scrollbar { width: 9px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+  }
+  @media (max-width: 899px) {
+    body:not(.chat-open) #chat-screen .composer { display: flex; }
+  }
 </style>
 </head>
 <body>
@@ -197,8 +225,8 @@
       <button id="back-btn" class="icon-btn">&#8592;</button>
       <div class="avatar" id="chat-avatar" style="width:38px;height:38px;font-size:16px;">?</div>
       <div>
-        <div id="chat-name" style="font-weight:800;">Chat</div>
-        <div id="chat-status" style="color:var(--muted);font-size:12px;">offline</div>
+        <div id="chat-name" style="font-weight:800;">ZaquiMessenger</div>
+        <div id="chat-status" style="color:var(--muted);font-size:12px;">Pick a contact to start chatting</div>
       </div>
       <div class="spacer"></div>
       <button id="call-btn" class="icon-btn" title="Voice call">&#128222;</button>
@@ -342,6 +370,10 @@ $('auth-password').addEventListener('keydown', (e) => { if (e.key === 'Enter') d
 
 $('logout-btn').addEventListener('click', () => {
   token = null; me = null; currentChat = null;
+  document.body.classList.remove('in-app', 'chat-open');
+  $('chat-name').textContent = 'ZaquiMessenger';
+  $('chat-status').textContent = 'Pick a contact to start chatting';
+  $('messages').innerHTML = '';
   localStorage.removeItem('zmm_token');
   localStorage.removeItem('zmm_user');
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
@@ -502,6 +534,7 @@ function updateChatStatus() {
 
 function openChat(contact) {
   currentChat = contact;
+  document.body.classList.add('chat-open');
   $('chat-name').textContent = contact.username;
   $('chat-avatar').textContent = (contact.username || '?').charAt(0).toUpperCase();
   updateChatStatus();
@@ -516,6 +549,7 @@ function openChat(contact) {
 
 $('back-btn').addEventListener('click', () => {
   currentChat = null;
+  document.body.classList.remove('chat-open');
   showScreen('home-screen');
   refreshHome();
 });
@@ -787,6 +821,7 @@ $('call-mute').addEventListener('click', () => {
 
 /* ---------------- Boot ---------------- */
 function enterApp() {
+  document.body.classList.add('in-app');
   showScreen('home-screen');
   connectWs();
   refreshHome();
