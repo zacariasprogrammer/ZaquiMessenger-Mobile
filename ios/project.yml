@@ -1,0 +1,31 @@
+name: ZaquiMessengerMobile
+options:
+  bundleIdPrefix: com.zaquimessenger
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  ZaquiMessengerMobile:
+    type: application
+    platform: iOS
+    sources:
+      - ZaquiMessengerMobile
+    info:
+      path: ZaquiMessengerMobile/Info.plist
+      properties:
+        CFBundleDisplayName: ZaquiMessenger
+        NSMicrophoneUsageDescription: ZaquiMessenger needs your microphone for voice calls with your contacts.
+        NSCameraUsageDescription: ZaquiMessenger may use your camera for video calls with your contacts.
+        UIBackgroundModes:
+          - audio
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zaquimessenger.mobile
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
