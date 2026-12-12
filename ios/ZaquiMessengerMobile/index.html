@@ -7,157 +7,191 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root {
-    --bg: #07070f;
-    --panel: #10101e;
-    --panel2: #17172a;
-    --text: #f2f2ff;
-    --muted: #8a8aa3;
-    --blue: #00e5ff;
+    --bg: #0a0a18;
+    --panel: #14142a;
+    --panel2: #1d1d38;
+    --text: #ffffff;
+    --muted: #b9b9d6;
+    --blue: #00cfff;
+    --blue2: #0066ff;
     --red: #ff2a4d;
     --green: #2aff7a;
-    --border: #23233d;
+    --border: #2c2c50;
   }
   html, body { height: 100%; }
   body {
     background: var(--bg);
     color: var(--text);
     font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 18px;
     overflow: hidden;
   }
-  #app { height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; position: relative; }
+  #app { height: 100dvh; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; position: relative; }
   .screen { display: none; flex: 1; flex-direction: column; min-height: 0; }
   .screen.active { display: flex; }
+  button { font-family: inherit; }
+  button:active { transform: scale(0.97); }
 
   /* ---------- Auth ---------- */
-  #auth-screen { justify-content: center; padding: 28px; gap: 14px; }
+  #auth-screen { justify-content: center; padding: 28px; gap: 16px; }
   .logo {
-    font-size: 40px; font-weight: 900; letter-spacing: 1px; text-align: center;
+    font-size: 44px; font-weight: 900; letter-spacing: 1px; text-align: center; line-height: 1.1;
     text-shadow: 3px 0 var(--red), -3px 0 var(--blue);
   }
-  .logo-sub { text-align: center; color: var(--muted); margin-bottom: 18px; font-size: 14px; }
+  .logo-sub { text-align: center; color: var(--muted); margin-bottom: 10px; font-size: 17px; }
   .field {
-    width: 100%; padding: 15px 16px; border-radius: 14px; border: 1px solid var(--border);
-    background: var(--panel); color: var(--text); font-size: 16px; outline: none;
+    width: 100%; padding: 18px; border-radius: 16px; border: 2px solid var(--border);
+    background: var(--panel); color: var(--text); font-size: 19px; outline: none;
   }
   .field:focus { border-color: var(--blue); }
   .btn {
-    width: 100%; padding: 15px; border-radius: 14px; border: none; cursor: pointer;
-    font-size: 16px; font-weight: 800; color: #001018;
+    width: 100%; padding: 18px; border-radius: 16px; border: none; cursor: pointer;
+    font-size: 20px; font-weight: 800; color: #001018;
     background: linear-gradient(90deg, var(--blue), #6ee7ff);
+    min-height: 60px;
   }
-  .btn:active { transform: scale(0.98); }
-  .btn.ghost { background: transparent; color: var(--blue); border: 1px solid var(--border); }
-  .btn.danger { background: linear-gradient(90deg, var(--red), #ff6b87); color: #1a0007; }
-  .auth-error { color: var(--red); text-align: center; min-height: 20px; font-size: 14px; }
-  .auth-switch { text-align: center; color: var(--muted); font-size: 14px; }
-  .auth-switch a { color: var(--blue); text-decoration: none; font-weight: 700; }
+  .auth-error { color: #ff7a93; text-align: center; min-height: 24px; font-size: 16px; font-weight: 700; }
+  .auth-switch { text-align: center; color: var(--muted); font-size: 17px; }
+  .auth-switch a { color: var(--blue); text-decoration: none; font-weight: 800; }
+  .lang-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 6px; }
+  .lang-btn {
+    padding: 12px 22px; border-radius: 999px; border: 2px solid var(--border);
+    background: var(--panel); color: var(--muted); font-size: 17px; font-weight: 800; cursor: pointer;
+    min-height: 50px;
+  }
+  .lang-btn.on { background: var(--blue); color: #001018; border-color: var(--blue); }
 
   /* ---------- Header ---------- */
   .header {
-    display: flex; align-items: center; gap: 10px; padding: 14px 16px;
-    padding-top: calc(14px + env(safe-area-inset-top));
-    background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+    background: var(--panel); border-bottom: 2px solid var(--border);
   }
-  .header .title { font-size: 19px; font-weight: 900; text-shadow: 2px 0 var(--red), -2px 0 var(--blue); }
+  .header .title { font-size: 21px; font-weight: 900; text-shadow: 2px 0 var(--red), -2px 0 var(--blue); }
   .header .spacer { flex: 1; }
   .icon-btn {
-    width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border);
-    background: var(--panel2); color: var(--text); font-size: 18px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
+    min-width: 54px; height: 54px; padding: 0 14px; border-radius: 16px; border: 2px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 22px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 800;
   }
-  .conn-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
-  .conn-dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .icon-btn .lbl { font-size: 15px; }
+  .conn-dot { width: 13px; height: 13px; border-radius: 50%; background: var(--red); flex: none; }
+  .conn-dot.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
 
   /* ---------- Contacts ---------- */
-  #contacts-list { flex: 1; overflow-y: auto; padding: 10px; }
-  .section-label { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: 1.5px; padding: 12px 8px 6px; }
+  #contacts-list { flex: 1; overflow-y: auto; padding: 12px; }
+  .section-label { color: var(--muted); font-size: 14px; font-weight: 800; letter-spacing: 1.5px; padding: 14px 8px 8px; }
   .contact {
-    display: flex; align-items: center; gap: 12px; padding: 13px 12px; border-radius: 16px;
-    background: var(--panel); border: 1px solid var(--border); margin-bottom: 8px; cursor: pointer;
+    display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px;
+    background: var(--panel); border: 2px solid var(--border); margin-bottom: 10px; cursor: pointer;
+    min-height: 84px;
   }
   .contact:active { background: var(--panel2); }
   .avatar {
-    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    width: 58px; height: 58px; border-radius: 50%; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
-    font-weight: 900; font-size: 19px; color: #001018;
+    font-weight: 900; font-size: 24px; color: #001018;
     background: linear-gradient(135deg, var(--blue), #7a5cff);
     position: relative;
   }
   .avatar .dot {
-    position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%;
-    background: #55556e; border: 2px solid var(--panel);
+    position: absolute; right: 1px; bottom: 1px; width: 16px; height: 16px; border-radius: 50%;
+    background: #66668a; border: 3px solid var(--panel);
   }
   .avatar .dot.on { background: var(--green); }
   .contact .meta { flex: 1; min-width: 0; }
-  .contact .name { font-weight: 800; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .contact .status { color: var(--muted); font-size: 13px; }
+  .contact .name { font-weight: 800; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact .status { color: var(--muted); font-size: 15px; margin-top: 2px; }
   .badge {
-    min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
-    background: var(--red); color: #fff; font-size: 13px; font-weight: 800;
+    min-width: 30px; height: 30px; padding: 0 9px; border-radius: 15px;
+    background: var(--red); color: #fff; font-size: 16px; font-weight: 800;
     display: flex; align-items: center; justify-content: center;
   }
   .req-actions { display: flex; gap: 8px; }
   .req-actions button {
-    padding: 9px 14px; border-radius: 11px; border: none; font-weight: 800; cursor: pointer; font-size: 14px;
+    padding: 14px 18px; border-radius: 14px; border: none; font-weight: 800; cursor: pointer;
+    font-size: 17px; min-height: 54px;
   }
   .req-accept { background: var(--green); color: #001a0a; }
-  .req-decline { background: var(--panel2); color: var(--muted); border: 1px solid var(--border) !important; }
-  .empty { text-align: center; color: var(--muted); padding: 40px 24px; line-height: 1.6; }
-  .add-row { display: flex; gap: 8px; padding: 10px; background: var(--panel); border-top: 1px solid var(--border); }
+  .req-decline { background: var(--panel2); color: var(--muted); border: 2px solid var(--border) !important; }
+  .empty { text-align: center; color: var(--muted); padding: 44px 26px; line-height: 1.65; font-size: 18px; }
+  .empty .big { font-size: 54px; display: block; margin-bottom: 12px; }
+  .add-row { display: flex; gap: 10px; padding: 12px; background: var(--panel); border-top: 2px solid var(--border); }
   .add-row .field { flex: 1; }
-  .add-row .btn { width: auto; padding: 0 20px; }
+  .add-row .btn { width: auto; padding: 0 26px; }
 
   /* ---------- Chat ---------- */
-  #messages { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 8px; }
   .msg {
-    max-width: 78%; padding: 10px 14px; border-radius: 18px; font-size: 15.5px; line-height: 1.4;
+    max-width: 80%; padding: 13px 17px; border-radius: 22px; font-size: 18px; line-height: 1.45;
     word-wrap: break-word; white-space: pre-wrap;
   }
-  .msg.mine { align-self: flex-end; background: linear-gradient(135deg, #0090b3, #0057ff); color: #fff; border-bottom-right-radius: 6px; }
-  .msg.theirs { align-self: flex-start; background: var(--panel2); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
-  .msg .time { display: block; font-size: 11px; opacity: 0.65; margin-top: 3px; text-align: right; }
-  #typing { padding: 4px 16px; color: var(--muted); font-size: 13px; min-height: 22px; font-style: italic; }
+  .msg.mine { align-self: flex-end; background: linear-gradient(135deg, #0090b3, var(--blue2)); color: #fff; border-bottom-right-radius: 8px; }
+  .msg.theirs { align-self: flex-start; background: var(--panel2); border: 2px solid var(--border); border-bottom-left-radius: 8px; }
+  .msg .time { display: block; font-size: 12px; opacity: 0.7; margin-top: 4px; text-align: right; }
+  #typing { padding: 4px 18px; color: var(--muted); font-size: 15px; min-height: 24px; font-style: italic; }
   .composer {
-    display: flex; gap: 8px; padding: 10px;
-    padding-bottom: calc(10px + env(safe-area-inset-bottom));
-    background: var(--panel); border-top: 1px solid var(--border); align-items: flex-end;
+    display: flex; gap: 10px; padding: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    background: var(--panel); border-top: 2px solid var(--border); align-items: flex-end;
   }
   #composer-input {
-    flex: 1; padding: 13px 15px; border-radius: 20px; border: 1px solid var(--border);
-    background: var(--panel2); color: var(--text); font-size: 16px; outline: none;
-    resize: none; max-height: 120px; font-family: inherit;
+    flex: 1; padding: 16px 18px; border-radius: 24px; border: 2px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 18px; outline: none;
+    resize: none; max-height: 130px; font-family: inherit;
   }
   #send-btn {
-    width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
-    background: linear-gradient(135deg, var(--blue), #0057ff); color: #fff; font-size: 20px;
+    min-width: 60px; height: 60px; padding: 0 18px; border-radius: 999px; border: none; cursor: pointer; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--blue), var(--blue2)); color: #fff; font-size: 17px; font-weight: 800;
   }
 
   /* ---------- Call overlay ---------- */
   #call-overlay {
-    position: absolute; inset: 0; background: rgba(4,4,12,0.97); z-index: 50;
-    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 28px;
+    position: absolute; inset: 0; background: #05050e; z-index: 50;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    overflow: hidden;
   }
   #call-overlay.active { display: flex; }
-  #call-avatar { width: 110px; height: 110px; font-size: 46px; }
-  #call-name { font-size: 27px; font-weight: 900; }
-  #call-status { color: var(--muted); font-size: 15px; }
-  .call-actions { display: flex; gap: 22px; margin-top: 26px; }
-  .call-btn {
-    width: 68px; height: 68px; border-radius: 50%; border: none; cursor: pointer;
-    font-size: 27px; display: flex; align-items: center; justify-content: center; color: #fff;
+  #remote-video {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; background: #05050e; display: none;
   }
+  #call-overlay.has-video #remote-video { display: block; }
+  #local-video {
+    position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top));
+    width: 118px; height: 158px; object-fit: cover; border-radius: 18px;
+    border: 3px solid rgba(255,255,255,0.65); background: #111; display: none; z-index: 3;
+    transform: scaleX(-1);
+  }
+  #call-overlay.has-video #local-video { display: block; }
+  .call-info { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; text-shadow: 0 2px 12px rgba(0,0,0,0.8); }
+  #call-overlay.has-video .call-info { margin-top: auto; }
+  #call-avatar { width: 120px; height: 120px; font-size: 50px; }
+  #call-overlay.has-video #call-avatar { display: none; }
+  #call-name { font-size: 30px; font-weight: 900; }
+  #call-status { color: #d7d7f2; font-size: 18px; font-weight: 700; }
+  .call-actions {
+    position: relative; z-index: 2; display: flex; gap: 16px; margin-top: 22px;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom)); flex-wrap: wrap; justify-content: center;
+  }
+  .call-btn {
+    min-width: 76px; height: 76px; padding: 0 14px; border-radius: 999px; border: none; cursor: pointer;
+    font-size: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; gap: 1px;
+  }
+  .call-btn .lbl { font-size: 12px; font-weight: 800; }
   .call-btn.accept { background: #12c95c; }
   .call-btn.hangup { background: var(--red); }
-  .call-btn.mute { background: var(--panel2); border: 1px solid var(--border); }
-  .call-btn.muted { background: #fff; color: #000; }
+  .call-btn.tool { background: rgba(35,35,66,0.92); border: 2px solid var(--border); }
+  .call-btn.off { background: #fff; color: #000; }
   .pulse { animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 
   #toast {
-    position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(20px);
-    background: var(--panel2); border: 1px solid var(--border); color: var(--text);
-    padding: 11px 18px; border-radius: 13px; font-size: 14px; opacity: 0; pointer-events: none;
-    transition: all 0.25s; z-index: 60; max-width: 88%; text-align: center;
+    position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%) translateY(20px);
+    background: var(--panel2); border: 2px solid var(--border); color: var(--text);
+    padding: 14px 20px; border-radius: 16px; font-size: 16px; font-weight: 700; opacity: 0; pointer-events: none;
+    transition: all 0.25s; z-index: 60; max-width: 90%; text-align: center;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -166,27 +200,25 @@
     #app { max-width: none; }
     body.in-app #app { flex-direction: row; }
     body.in-app #home-screen {
-      display: flex; width: 370px; flex: none;
-      border-right: 1px solid var(--border);
+      display: flex; width: 400px; flex: none;
+      border-right: 2px solid var(--border);
     }
     body.in-app #chat-screen { display: flex; flex: 1; min-width: 0; }
     body.in-app #back-btn { display: none; }
     body:not(.chat-open) #chat-screen .composer,
-    body:not(.chat-open) #call-btn { display: none; }
+    body:not(.chat-open) #call-btn,
+    body:not(.chat-open) #video-btn { display: none; }
     .contact:hover { background: var(--panel2); }
     .msg { max-width: 62%; }
     #auth-screen {
-      max-width: 440px; margin: auto; width: 100%;
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 24px; padding: 40px 34px; flex: none;
+      max-width: 470px; margin: auto; width: 100%;
+      background: var(--panel); border: 2px solid var(--border);
+      border-radius: 28px; padding: 42px 36px; flex: none;
     }
-    .logo { font-size: 46px; }
-    ::-webkit-scrollbar { width: 9px; }
+    .logo { font-size: 48px; }
+    ::-webkit-scrollbar { width: 10px; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
-  }
-  @media (max-width: 899px) {
-    body:not(.chat-open) #chat-screen .composer { display: flex; }
   }
 </style>
 </head>
@@ -195,13 +227,17 @@
 
   <!-- Auth -->
   <div id="auth-screen" class="screen">
+    <div class="lang-row">
+      <button class="lang-btn" data-lang="en">English</button>
+      <button class="lang-btn" data-lang="es">Español</button>
+    </div>
     <div class="logo">ZAQUI<br>MESSENGER</div>
-    <div class="logo-sub">Mobile &middot; contacts only, no strangers</div>
-    <input id="auth-username" class="field" placeholder="Username" autocomplete="username" autocapitalize="none">
-    <input id="auth-password" class="field" type="password" placeholder="Password" autocomplete="current-password">
+    <div class="logo-sub" data-i18n="tagline">Talk with your people. No strangers.</div>
+    <input id="auth-username" class="field" autocomplete="username" autocapitalize="none">
+    <input id="auth-password" class="field" type="password" autocomplete="current-password">
     <div id="auth-error" class="auth-error"></div>
-    <button id="auth-submit" class="btn">Log in</button>
-    <div class="auth-switch" id="auth-switch">New here? <a href="#" id="auth-toggle">Create account</a></div>
+    <button id="auth-submit" class="btn"></button>
+    <div class="auth-switch" id="auth-switch"></div>
   </div>
 
   <!-- Home / contacts -->
@@ -210,44 +246,52 @@
       <div class="title">ZaquiMessenger</div>
       <div class="spacer"></div>
       <div id="conn-dot" class="conn-dot"></div>
-      <button id="logout-btn" class="icon-btn" title="Log out">&#9099;</button>
+      <button id="lang-btn" class="icon-btn" title="Language / Idioma">🌐</button>
+      <button id="logout-btn" class="icon-btn" title="Log out">⏻</button>
     </div>
     <div id="contacts-list"></div>
     <div class="add-row">
-      <input id="add-username" class="field" placeholder="Add contact by username" autocapitalize="none">
-      <button id="add-btn" class="btn">Add</button>
+      <input id="add-username" class="field" autocapitalize="none">
+      <button id="add-btn" class="btn"></button>
     </div>
   </div>
 
   <!-- Chat -->
   <div id="chat-screen" class="screen">
     <div class="header">
-      <button id="back-btn" class="icon-btn">&#8592;</button>
-      <div class="avatar" id="chat-avatar" style="width:38px;height:38px;font-size:16px;">?</div>
-      <div>
-        <div id="chat-name" style="font-weight:800;">ZaquiMessenger</div>
-        <div id="chat-status" style="color:var(--muted);font-size:12px;">Pick a contact to start chatting</div>
+      <button id="back-btn" class="icon-btn">←</button>
+      <div class="avatar" id="chat-avatar" style="width:46px;height:46px;font-size:20px;">?</div>
+      <div style="min-width:0;">
+        <div id="chat-name" style="font-weight:800;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ZaquiMessenger</div>
+        <div id="chat-status" style="color:var(--muted);font-size:14px;"></div>
       </div>
       <div class="spacer"></div>
-      <button id="call-btn" class="icon-btn" title="Voice call">&#128222;</button>
+      <button id="call-btn" class="icon-btn" title="Voice call">📞</button>
+      <button id="video-btn" class="icon-btn" title="Video call">📹</button>
     </div>
     <div id="messages"></div>
     <div id="typing"></div>
     <div class="composer">
-      <textarea id="composer-input" rows="1" placeholder="Message"></textarea>
-      <button id="send-btn">&#10148;</button>
+      <textarea id="composer-input" rows="1"></textarea>
+      <button id="send-btn"></button>
     </div>
   </div>
 
   <!-- Call overlay -->
   <div id="call-overlay">
-    <div class="avatar" id="call-avatar">?</div>
-    <div id="call-name">Name</div>
-    <div id="call-status">Calling…</div>
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay playsinline muted></video>
+    <div class="call-info">
+      <div class="avatar" id="call-avatar">?</div>
+      <div id="call-name">Name</div>
+      <div id="call-status"></div>
+    </div>
     <div class="call-actions">
-      <button id="call-mute" class="call-btn mute" style="display:none;">&#127908;</button>
-      <button id="call-accept" class="call-btn accept" style="display:none;">&#128222;</button>
-      <button id="call-hangup" class="call-btn hangup">&#128222;</button>
+      <button id="call-mute" class="call-btn tool" style="display:none;">🎤<span class="lbl" data-i18n="mute">Mute</span></button>
+      <button id="call-camera" class="call-btn tool" style="display:none;">📹<span class="lbl" data-i18n="camera">Camera</span></button>
+      <button id="call-flip" class="call-btn tool" style="display:none;">🔄<span class="lbl" data-i18n="flip">Flip</span></button>
+      <button id="call-accept" class="call-btn accept" style="display:none;">📞<span class="lbl" data-i18n="answer">Answer</span></button>
+      <button id="call-hangup" class="call-btn hangup">📞<span class="lbl" data-i18n="hangup">Hang up</span></button>
     </div>
   </div>
 
@@ -264,30 +308,119 @@ const SERVER = location.hostname.endsWith('ethiodeploy.app')
   : 'https://zaquimessengermobile-server.ethiodeploy.app';
 const WS_URL = SERVER.replace(/^http/, 'ws') + '/ws';
 
+/* ---------------- Languages (English / Español) ---------------- */
+const STRINGS = {
+  en: {
+    tagline: 'Talk with your people. No strangers.',
+    username: 'Username', password: 'Password',
+    login: 'Log in', signup: 'Create account',
+    newHere: 'New here?', createOne: 'Create an account',
+    haveAccount: 'Already have an account?', logIn: 'Log in',
+    connecting: 'Connecting…', serverWaking: 'Server is waking up — try again in a few seconds.',
+    contacts: 'CONTACTS', requests: 'REQUESTS',
+    addPlaceholder: 'Add a friend by username', add: 'Add',
+    online: 'online', offline: 'offline',
+    wantsContacts: 'wants to be contacts', accept: 'Accept', no: 'No',
+    noContacts: 'No contacts yet.<br>Add a friend below — they accept,<br>then you can chat and call.',
+    pickContact: 'Pick a contact to start chatting',
+    messagePlaceholder: 'Write a message…', send: 'Send ➤',
+    typing: 'is typing…',
+    requestSent: 'Request sent to ', nowContacts: 'You are contacts now 🎉',
+    wantsToast: ' wants to be contacts', acceptedToast: 'You and {name} are contacts now 🎉',
+    calling: 'Calling…', incomingVoice: 'Incoming voice call 📞', incomingVideo: 'Incoming video call 📹',
+    connectingCall: 'Connecting…', findingRelay: 'Connecting… (finding relay)',
+    callEnded: 'Call ended', missedCall: 'Missed call', declined: 'Call declined',
+    busy: 'They are on another call',
+    connFailed: 'Connection failed — relay unreachable. Check TURN settings.',
+    couldNotConnect: 'Could not connect — relay problem. Try again.',
+    callFailed: 'Call failed: ',
+    mute: 'Mute', camera: 'Camera', flip: 'Flip', answer: 'Answer', hangup: 'Hang up',
+    isCalling: ' is calling you',
+    sentRequest: ' sent you a contact request',
+  },
+  es: {
+    tagline: 'Habla con tu gente. Sin extraños.',
+    username: 'Usuario', password: 'Contraseña',
+    login: 'Entrar', signup: 'Crear cuenta',
+    newHere: '¿Eres nuevo?', createOne: 'Crea una cuenta',
+    haveAccount: '¿Ya tienes cuenta?', logIn: 'Entra aquí',
+    connecting: 'Conectando…', serverWaking: 'El servidor está despertando — intenta en unos segundos.',
+    contacts: 'CONTACTOS', requests: 'SOLICITUDES',
+    addPlaceholder: 'Agrega un amigo por su usuario', add: 'Agregar',
+    online: 'en línea', offline: 'desconectado',
+    wantsContacts: 'quiere ser tu contacto', accept: 'Aceptar', no: 'No',
+    noContacts: 'Todavía no tienes contactos.<br>Agrega un amigo abajo — acepta,<br>y ya pueden hablar y llamar.',
+    pickContact: 'Elige un contacto para empezar a hablar',
+    messagePlaceholder: 'Escribe un mensaje…', send: 'Enviar ➤',
+    typing: 'está escribiendo…',
+    requestSent: 'Solicitud enviada a ', nowContacts: 'Ya son contactos 🎉',
+    wantsToast: ' quiere ser tu contacto', acceptedToast: 'Tú y {name} ya son contactos 🎉',
+    calling: 'Llamando…', incomingVoice: 'Llamada de voz 📞', incomingVideo: 'Videollamada 📹',
+    connectingCall: 'Conectando…', findingRelay: 'Conectando… (buscando conexión)',
+    callEnded: 'Llamada terminada', missedCall: 'Llamada perdida', declined: 'Llamada rechazada',
+    busy: 'Está en otra llamada',
+    connFailed: 'No se pudo conectar — revisa el TURN.',
+    couldNotConnect: 'No se pudo conectar. Intenta otra vez.',
+    callFailed: 'La llamada falló: ',
+    mute: 'Silencio', camera: 'Cámara', flip: 'Girar', answer: 'Contestar', hangup: 'Colgar',
+    isCalling: ' te está llamando',
+    sentRequest: ' te envió una solicitud de contacto',
+  },
+};
+let lang = localStorage.getItem('zmm_lang')
+  || (navigator.language && navigator.language.startsWith('es') ? 'es' : 'en');
+const t = (key) => (STRINGS[lang] && STRINGS[lang][key]) || STRINGS.en[key] || key;
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initial = (name) => esc((name || '?').trim().charAt(0).toUpperCase() || '?');
-const fmtTime = (iso) => {
-  const d = new Date(iso);
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-};
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 let token = localStorage.getItem('zmm_token') || null;
 let me = JSON.parse(localStorage.getItem('zmm_user') || 'null');
 let contacts = [];
 let requests = [];
-let currentChat = null; // contact object
+let currentChat = null;
 let ws = null;
 let wsRetryMs = 1000;
 let typingTimer = null;
 let lastTypingSent = 0;
+let authMode = 'login';
+
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('.lang-btn').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+  $('auth-username').placeholder = t('username');
+  $('auth-password').placeholder = t('password');
+  $('auth-submit').textContent = authMode === 'login' ? t('login') : t('signup');
+  $('auth-switch').innerHTML = authMode === 'login'
+    ? `${t('newHere')} <a href="#" id="auth-toggle">${t('createOne')}</a>`
+    : `${t('haveAccount')} <a href="#" id="auth-toggle">${t('logIn')}</a>`;
+  $('auth-toggle').addEventListener('click', toggleAuth);
+  $('add-username').placeholder = t('addPlaceholder');
+  $('add-btn').textContent = t('add');
+  $('composer-input').placeholder = t('messagePlaceholder');
+  $('send-btn').textContent = t('send');
+  if (!currentChat) $('chat-status').textContent = t('pickContact');
+  renderContacts();
+}
+function setLanguage(next) {
+  lang = next;
+  localStorage.setItem('zmm_lang', lang);
+  applyLanguage();
+}
+document.querySelectorAll('.lang-btn').forEach((b) => {
+  b.addEventListener('click', () => setLanguage(b.dataset.lang));
+});
+$('lang-btn').addEventListener('click', () => setLanguage(lang === 'en' ? 'es' : 'en'));
 
 function toast(msg) {
-  const t = $('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 
 function notifyNative(title, body) {
@@ -327,25 +460,19 @@ function showScreen(id) {
 }
 
 /* ---------------- Auth ---------------- */
-let authMode = 'login';
 function toggleAuth(e) {
   e.preventDefault();
   authMode = authMode === 'login' ? 'signup' : 'login';
-  $('auth-submit').textContent = authMode === 'login' ? 'Log in' : 'Create account';
-  $('auth-switch').innerHTML = authMode === 'login'
-    ? 'New here? <a href="#" id="auth-toggle">Create account</a>'
-    : 'Already have an account? <a href="#" id="auth-toggle">Log in</a>';
-  $('auth-toggle').addEventListener('click', toggleAuth);
   $('auth-error').textContent = '';
+  applyLanguage();
 }
-$('auth-toggle').addEventListener('click', toggleAuth);
 
 async function doAuth() {
   const username = $('auth-username').value.trim();
   const password = $('auth-password').value;
   $('auth-error').textContent = '';
   $('auth-submit').disabled = true;
-  $('auth-submit').textContent = 'Connecting…';
+  $('auth-submit').textContent = t('connecting');
   try {
     const data = await api('/api/' + authMode, {
       method: 'POST',
@@ -357,12 +484,10 @@ async function doAuth() {
     localStorage.setItem('zmm_user', JSON.stringify(me));
     enterApp();
   } catch (err) {
-    $('auth-error').textContent = err.message === 'Failed to fetch'
-      ? 'Server is waking up — try again in a few seconds.'
-      : err.message;
+    $('auth-error').textContent = err.message === 'Failed to fetch' ? t('serverWaking') : err.message;
   } finally {
     $('auth-submit').disabled = false;
-    $('auth-submit').textContent = authMode === 'login' ? 'Log in' : 'Create account';
+    $('auth-submit').textContent = authMode === 'login' ? t('login') : t('signup');
   }
 }
 $('auth-submit').addEventListener('click', doAuth);
@@ -372,7 +497,7 @@ $('logout-btn').addEventListener('click', () => {
   token = null; me = null; currentChat = null;
   document.body.classList.remove('in-app', 'chat-open');
   $('chat-name').textContent = 'ZaquiMessenger';
-  $('chat-status').textContent = 'Pick a contact to start chatting';
+  $('chat-status').textContent = t('pickContact');
   $('messages').innerHTML = '';
   localStorage.removeItem('zmm_token');
   localStorage.removeItem('zmm_user');
@@ -384,33 +509,23 @@ $('logout-btn').addEventListener('click', () => {
 function connectWs() {
   if (!token) return;
   ws = new WebSocket(WS_URL + '?token=' + encodeURIComponent(token));
-
-  ws.onopen = () => {
-    wsRetryMs = 1000;
-    $('conn-dot').classList.add('on');
-  };
-
+  ws.onopen = () => { wsRetryMs = 1000; $('conn-dot').classList.add('on'); };
   ws.onclose = () => {
     $('conn-dot').classList.remove('on');
     if (!token) return;
     setTimeout(connectWs, wsRetryMs);
     wsRetryMs = Math.min(wsRetryMs * 2, 30000);
   };
-
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
-
   ws.onmessage = (event) => {
     let msg;
     try { msg = JSON.parse(event.data); } catch (e) { return; }
     handleWsMessage(msg);
   };
 }
-
 function wsSend(obj) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }
-
-// Keep the socket warm through proxies.
 setInterval(() => wsSend({ type: 'ping' }), 25000);
 
 function handleWsMessage(msg) {
@@ -421,7 +536,7 @@ function handleWsMessage(msg) {
     onIncomingMessage(msg);
   } else if (msg.type === 'typing') {
     if (currentChat && msg.from === currentChat.id) {
-      $('typing').textContent = currentChat.username + ' is typing…';
+      $('typing').textContent = currentChat.username + ' ' + t('typing');
       clearTimeout(typingTimer);
       typingTimer = setTimeout(() => { $('typing').textContent = ''; }, 3000);
     }
@@ -433,11 +548,11 @@ function handleWsMessage(msg) {
       if (currentChat && currentChat.id === msg.userId) updateChatStatus();
     }
   } else if (msg.type === 'contact-request') {
-    toast(msg.user.username + ' wants to be contacts');
-    notifyNative('ZaquiMessenger', msg.user.username + ' sent you a contact request');
+    toast(msg.user.username + t('wantsToast'));
+    notifyNative('ZaquiMessenger', msg.user.username + t('sentRequest'));
     refreshHome();
   } else if (msg.type === 'contact-accepted') {
-    toast('You and ' + msg.user.username + ' are contacts now');
+    toast(t('acceptedToast').replace('{name}', msg.user.username));
     refreshHome();
   } else if (msg.type === 'call') {
     onCallSignal(msg);
@@ -459,37 +574,35 @@ async function refreshHome() {
 
 function renderContacts() {
   const list = $('contacts-list');
+  if (!list) return;
   let html = '';
-
   if (requests.length) {
-    html += '<div class="section-label">REQUESTS</div>';
+    html += `<div class="section-label">${t('requests')}</div>`;
     for (const r of requests) {
       html += `<div class="contact">
         <div class="avatar">${initial(r.username)}</div>
         <div class="meta"><div class="name">${esc(r.username)}</div>
-        <div class="status">wants to be contacts</div></div>
+        <div class="status">${t('wantsContacts')}</div></div>
         <div class="req-actions">
-          <button class="req-accept" data-accept="${r.id}">Accept</button>
-          <button class="req-decline" data-decline="${r.id}">No</button>
+          <button class="req-accept" data-accept="${r.id}">${t('accept')}</button>
+          <button class="req-decline" data-decline="${r.id}">${t('no')}</button>
         </div>
       </div>`;
     }
   }
-
-  html += '<div class="section-label">CONTACTS</div>';
+  html += `<div class="section-label">${t('contacts')}</div>`;
   if (!contacts.length) {
-    html += '<div class="empty">No contacts yet.<br>Add someone by username below —<br>they accept, then you can chat and call.</div>';
+    html += `<div class="empty"><span class="big">👋</span>${t('noContacts')}</div>`;
   }
   for (const c of contacts) {
     html += `<div class="contact" data-open="${c.id}">
       <div class="avatar">${initial(c.username)}<span class="dot ${c.online ? 'on' : ''}"></span></div>
       <div class="meta"><div class="name">${esc(c.username)}</div>
-      <div class="status">${c.online ? 'online' : 'offline'}</div></div>
+      <div class="status">${c.online ? '🟢 ' + t('online') : '⚪ ' + t('offline')}</div></div>
       ${c.unread ? `<div class="badge">${c.unread}</div>` : ''}
     </div>`;
   }
   list.innerHTML = html;
-
   list.querySelectorAll('[data-open]').forEach((el) => {
     el.addEventListener('click', () => {
       const c = contacts.find((x) => x.id === Number(el.dataset.open));
@@ -506,10 +619,7 @@ function renderContacts() {
 
 async function respondRequest(userId, accept) {
   try {
-    await api('/api/contacts/respond', {
-      method: 'POST',
-      body: JSON.stringify({ userId, accept }),
-    });
+    await api('/api/contacts/respond', { method: 'POST', body: JSON.stringify({ userId, accept }) });
     refreshHome();
   } catch (err) { toast(err.message); }
 }
@@ -518,18 +628,17 @@ $('add-btn').addEventListener('click', async () => {
   const username = $('add-username').value.trim();
   if (!username) return;
   try {
-    const data = await api('/api/contacts/request', {
-      method: 'POST',
-      body: JSON.stringify({ username }),
-    });
+    const data = await api('/api/contacts/request', { method: 'POST', body: JSON.stringify({ username }) });
     $('add-username').value = '';
-    toast(data.accepted ? 'You are contacts now' : 'Request sent to ' + data.user.username);
+    toast(data.accepted ? t('nowContacts') : t('requestSent') + data.user.username);
     refreshHome();
   } catch (err) { toast(err.message); }
 });
+
 /* ---------------- Chat ---------------- */
 function updateChatStatus() {
-  $('chat-status').textContent = currentChat && currentChat.online ? 'online' : 'offline';
+  if (!currentChat) { $('chat-status').textContent = t('pickContact'); return; }
+  $('chat-status').textContent = currentChat.online ? '🟢 ' + t('online') : '⚪ ' + t('offline');
 }
 
 function openChat(contact) {
@@ -599,7 +708,6 @@ function sendMessage() {
   wsSend({ type: 'message', to: currentChat.id, body });
   input.value = '';
   input.style.height = 'auto';
-  // Server echoes our message back, which renders it (and syncs other devices).
 }
 $('send-btn').addEventListener('click', sendMessage);
 $('composer-input').addEventListener('keydown', (e) => {
@@ -607,7 +715,7 @@ $('composer-input').addEventListener('keydown', (e) => {
 });
 $('composer-input').addEventListener('input', (e) => {
   e.target.style.height = 'auto';
-  e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+  e.target.style.height = Math.min(e.target.scrollHeight, 130) + 'px';
   const now = Date.now();
   if (currentChat && now - lastTypingSent > 2000) {
     lastTypingSent = now;
@@ -615,11 +723,13 @@ $('composer-input').addEventListener('input', (e) => {
   }
 });
 
-/* ---------------- Voice calls (WebRTC) ---------------- */
+/* ---------------- Voice + video calls (WebRTC) ---------------- */
 let pc = null;
 let localStream = null;
 let callState = 'idle'; // idle | outgoing | incoming | active
-let callPeer = null;    // { id, username }
+let callPeer = null;    // { id, username, offer?, video }
+let callVideo = false;
+let facingMode = 'user';
 let pendingIce = [];
 let callStartedAt = null;
 let callTimer = null;
@@ -660,10 +770,13 @@ function showCallOverlay(status) {
   $('call-status').textContent = status;
   $('call-accept').style.display = callState === 'incoming' ? 'flex' : 'none';
   $('call-mute').style.display = callState === 'active' ? 'flex' : 'none';
+  $('call-camera').style.display = callState === 'active' && callVideo ? 'flex' : 'none';
+  $('call-flip').style.display = callState === 'active' && callVideo ? 'flex' : 'none';
+  $('call-overlay').classList.toggle('has-video', callVideo);
   $('call-overlay').classList.add('active');
 }
 function hideCallOverlay() {
-  $('call-overlay').classList.remove('active');
+  $('call-overlay').classList.remove('active', 'has-video');
   stopRing();
 }
 
@@ -692,15 +805,21 @@ async function makePeerConnection() {
     }
   };
   pc.ontrack = (e) => {
-    $('remote-audio').srcObject = e.streams[0];
-    $('remote-audio').play().catch(() => {});
+    if (e.track.kind === 'video') {
+      $('remote-video').srcObject = e.streams[0];
+      $('remote-video').play().catch(() => {});
+      $('call-overlay').classList.add('has-video');
+    } else {
+      $('remote-audio').srcObject = e.streams[0];
+      $('remote-audio').play().catch(() => {});
+    }
   };
   pc.oniceconnectionstatechange = () => {
     if (!pc) return;
     if (pc.iceConnectionState === 'failed') {
-      endCall('Connection failed — relay unreachable. Check TURN settings.');
+      endCall(t('connFailed'));
     } else if (pc.iceConnectionState === 'checking' && callState !== 'active') {
-      $('call-status').textContent = 'Connecting… (finding relay)';
+      $('call-status').textContent = t('findingRelay');
     }
   };
   pc.onconnectionstatechange = () => {
@@ -715,51 +834,57 @@ async function makePeerConnection() {
         $('call-status').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
       }, 1000);
     } else if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && callState === 'active') {
-      endCall('Call ended');
+      endCall(t('callEnded'));
     }
   };
   return pc;
 }
 
-async function getMic() {
+async function getMedia(video) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    throw new Error('No mic API here — needs HTTPS in a real browser tab');
+    throw new Error('No mic/camera API here — needs HTTPS in a real browser tab');
   }
   localStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    video: false,
+    video: video ? { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } } : false,
   });
-  for (const track of localStream.getAudioTracks()) pc.addTrack(track, localStream);
+  for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
+  if (video) {
+    $('local-video').srcObject = localStream;
+    $('local-video').play().catch(() => {});
+  }
 }
 
-async function startCall(contact) {
+async function startCall(contact, video) {
   if (callState !== 'idle') return;
-  callPeer = { id: contact.id, username: contact.username };
+  callPeer = { id: contact.id, username: contact.username, video };
+  callVideo = video;
   callState = 'outgoing';
-  showCallOverlay('Calling…');
+  showCallOverlay(t('calling'));
   nativeEvent('callStarted');
   try {
     await makePeerConnection();
-    await getMic();
+    await getMedia(video);
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    wsSend({ type: 'call', to: callPeer.id, data: { kind: 'offer', sdp: pc.localDescription } });
+    wsSend({ type: 'call', to: callPeer.id, data: { kind: 'offer', sdp: pc.localDescription, video } });
     startRing();
     if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
   } catch (err) {
-    endCall('Call failed: ' + (err.name || '') + ' ' + err.message);
+    endCall(t('callFailed') + (err.name || '') + ' ' + err.message);
   }
 }
 
 async function acceptCall() {
   if (callState !== 'incoming' || !callPeer || !callPeer.offer) return;
   stopRing();
+  callVideo = Boolean(callPeer.video);
   callState = 'active';
-  showCallOverlay('Connecting…');
+  showCallOverlay(t('connectingCall'));
   nativeEvent('callStarted');
   try {
     await makePeerConnection();
-    await getMic();
+    await getMedia(callVideo);
     await pc.setRemoteDescription(callPeer.offer);
     for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
     pendingIce = [];
@@ -769,16 +894,16 @@ async function acceptCall() {
     armConnectTimeout();
     if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
   } catch (err) {
-    endCall('Call failed: ' + (err.name || '') + ' ' + err.message);
+    endCall(t('callFailed') + (err.name || '') + ' ' + err.message);
   }
 }
 
 function armConnectTimeout() {
   clearTimeout(connectTimeout);
   connectTimeout = setTimeout(() => {
-    if (callState === 'outgoing' || callState === 'incoming') return; // still ringing
+    if (callState === 'outgoing' || callState === 'incoming') return;
     if (callState !== 'active' || !callStartedAt) {
-      endCall('Could not connect — relay problem. Try again.');
+      endCall(t('couldNotConnect'));
     }
   }, 25000);
 }
@@ -788,12 +913,16 @@ function endCall(message) {
   const wasActive = callState !== 'idle';
   callState = 'idle';
   callPeer = null;
+  callVideo = false;
   pendingIce = [];
+  callStartedAt = null;
   if (callTimer) clearInterval(callTimer);
   callTimer = null;
   if (pc) { pc.close(); pc = null; }
-  if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+  if (localStream) { localStream.getTracks().forEach((tr) => tr.stop()); localStream = null; }
   $('remote-audio').srcObject = null;
+  $('remote-video').srcObject = null;
+  $('local-video').srcObject = null;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   hideCallOverlay();
   if (wasActive) nativeEvent('callEnded');
@@ -807,18 +936,19 @@ async function onCallSignal(msg) {
       wsSend({ type: 'call', to: msg.from, data: { kind: 'busy' } });
       return;
     }
-    callPeer = { id: msg.from, username: msg.fromUsername || 'Someone', offer: data.sdp };
+    callPeer = { id: msg.from, username: msg.fromUsername || 'Someone', offer: data.sdp, video: Boolean(data.video) };
+    callVideo = Boolean(data.video);
     callState = 'incoming';
-    showCallOverlay('Incoming voice call');
+    showCallOverlay(callVideo ? t('incomingVideo') : t('incomingVoice'));
     startRing();
-    notifyNative('ZaquiMessenger', (msg.fromUsername || 'Someone') + ' is calling you');
+    notifyNative('ZaquiMessenger', (msg.fromUsername || 'Someone') + t('isCalling'));
   } else if (data.kind === 'answer') {
     if (pc && callState === 'outgoing') {
       await pc.setRemoteDescription(data.sdp).catch(() => {});
       for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
       pendingIce = [];
       stopRing();
-      showCallOverlay('Connecting…');
+      showCallOverlay(t('connectingCall'));
       armConnectTimeout();
     }
   } else if (data.kind === 'ice') {
@@ -828,15 +958,16 @@ async function onCallSignal(msg) {
       pendingIce.push(data.candidate);
     }
   } else if (data.kind === 'hangup') {
-    endCall(callState === 'incoming' ? 'Missed call' : 'Call ended');
+    endCall(callState === 'incoming' ? t('missedCall') : t('callEnded'));
   } else if (data.kind === 'decline') {
-    endCall('Call declined');
+    endCall(t('declined'));
   } else if (data.kind === 'busy') {
-    endCall('They are on another call');
+    endCall(t('busy'));
   }
 }
 
-$('call-btn').addEventListener('click', () => { if (currentChat) startCall(currentChat); });
+$('call-btn').addEventListener('click', () => { if (currentChat) startCall(currentChat, false); });
+$('video-btn').addEventListener('click', () => { if (currentChat) startCall(currentChat, true); });
 $('call-accept').addEventListener('click', acceptCall);
 $('call-hangup').addEventListener('click', () => {
   if (callPeer) {
@@ -851,8 +982,34 @@ $('call-hangup').addEventListener('click', () => {
 $('call-mute').addEventListener('click', () => {
   if (!localStream) return;
   const track = localStream.getAudioTracks()[0];
+  if (!track) return;
   track.enabled = !track.enabled;
-  $('call-mute').classList.toggle('muted', !track.enabled);
+  $('call-mute').classList.toggle('off', !track.enabled);
+});
+$('call-camera').addEventListener('click', () => {
+  if (!localStream) return;
+  const track = localStream.getVideoTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $('call-camera').classList.toggle('off', !track.enabled);
+});
+$('call-flip').addEventListener('click', async () => {
+  if (!localStream || !pc) return;
+  facingMode = facingMode === 'user' ? 'environment' : 'user';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+    const newTrack = stream.getVideoTracks()[0];
+    const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
+    if (sender) await sender.replaceTrack(newTrack);
+    const oldTrack = localStream.getVideoTracks()[0];
+    if (oldTrack) { localStream.removeTrack(oldTrack); oldTrack.stop(); }
+    localStream.addTrack(newTrack);
+    $('local-video').srcObject = localStream;
+    $('local-video').style.transform = facingMode === 'user' ? 'scaleX(-1)' : 'none';
+  } catch (err) { toast(t('callFailed') + err.message); }
 });
 
 /* ---------------- Boot ---------------- */
@@ -866,6 +1023,7 @@ function enterApp() {
   }
 }
 
+applyLanguage();
 if (token && me) {
   enterApp();
 } else {
