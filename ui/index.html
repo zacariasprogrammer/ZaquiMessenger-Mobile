@@ -683,11 +683,9 @@ async function makePeerConnection() {
       .filter((u) => /^(stun|turn|turns):/.test(u));
     if (urls.length) iceServers.push({ ...entry, urls });
   }
-  try {
-    pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'relay' });
-  } catch (e) {
-    pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'all' });
-  }
+  // 'all' = try direct first, fall back to the TURN relay.
+  // Relay-only dies completely if the TURN server/creds have a bad day.
+  pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'all' });
   pc.onicecandidate = (e) => {
     if (e.candidate && callPeer) {
       wsSend({ type: 'call', to: callPeer.id, data: { kind: 'ice', candidate: e.candidate } });
