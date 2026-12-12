@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ZaquiMessenger Mobile</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #07070f;
+    --panel: #10101e;
+    --panel2: #17172a;
+    --text: #f2f2ff;
+    --muted: #8a8aa3;
+    --blue: #00e5ff;
+    --red: #ff2a4d;
+    --green: #2aff7a;
+    --border: #23233d;
+  }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+  #app { height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; position: relative; }
+  .screen { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .screen.active { display: flex; }
+
+  /* ---------- Auth ---------- */
+  #auth-screen { justify-content: center; padding: 28px; gap: 14px; }
+  .logo {
+    font-size: 40px; font-weight: 900; letter-spacing: 1px; text-align: center;
+    text-shadow: 3px 0 var(--red), -3px 0 var(--blue);
+  }
+  .logo-sub { text-align: center; color: var(--muted); margin-bottom: 18px; font-size: 14px; }
+  .field {
+    width: 100%; padding: 15px 16px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text); font-size: 16px; outline: none;
+  }
+  .field:focus { border-color: var(--blue); }
+  .btn {
+    width: 100%; padding: 15px; border-radius: 14px; border: none; cursor: pointer;
+    font-size: 16px; font-weight: 800; color: #001018;
+    background: linear-gradient(90deg, var(--blue), #6ee7ff);
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn.ghost { background: transparent; color: var(--blue); border: 1px solid var(--border); }
+  .btn.danger { background: linear-gradient(90deg, var(--red), #ff6b87); color: #1a0007; }
+  .auth-error { color: var(--red); text-align: center; min-height: 20px; font-size: 14px; }
+  .auth-switch { text-align: center; color: var(--muted); font-size: 14px; }
+  .auth-switch a { color: var(--blue); text-decoration: none; font-weight: 700; }
+
+  /* ---------- Header ---------- */
+  .header {
+    display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .header .title { font-size: 19px; font-weight: 900; text-shadow: 2px 0 var(--red), -2px 0 var(--blue); }
+  .header .spacer { flex: 1; }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .conn-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .conn-dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* ---------- Contacts ---------- */
+  #contacts-list { flex: 1; overflow-y: auto; padding: 10px; }
+  .section-label { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: 1.5px; padding: 12px 8px 6px; }
+  .contact {
+    display: flex; align-items: center; gap: 12px; padding: 13px 12px; border-radius: 16px;
+    background: var(--panel); border: 1px solid var(--border); margin-bottom: 8px; cursor: pointer;
+  }
+  .contact:active { background: var(--panel2); }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 19px; color: #001018;
+    background: linear-gradient(135deg, var(--blue), #7a5cff);
+    position: relative;
+  }
+  .avatar .dot {
+    position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%;
+    background: #55556e; border: 2px solid var(--panel);
+  }
+  .avatar .dot.on { background: var(--green); }
+  .contact .meta { flex: 1; min-width: 0; }
+  .contact .name { font-weight: 800; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact .status { color: var(--muted); font-size: 13px; }
+  .badge {
+    min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
+    background: var(--red); color: #fff; font-size: 13px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .req-actions { display: flex; gap: 8px; }
+  .req-actions button {
+    padding: 9px 14px; border-radius: 11px; border: none; font-weight: 800; cursor: pointer; font-size: 14px;
+  }
+  .req-accept { background: var(--green); color: #001a0a; }
+  .req-decline { background: var(--panel2); color: var(--muted); border: 1px solid var(--border) !important; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 24px; line-height: 1.6; }
+  .add-row { display: flex; gap: 8px; padding: 10px; background: var(--panel); border-top: 1px solid var(--border); }
+  .add-row .field { flex: 1; }
+  .add-row .btn { width: auto; padding: 0 20px; }
+
+  /* ---------- Chat ---------- */
+  #messages { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .msg {
+    max-width: 78%; padding: 10px 14px; border-radius: 18px; font-size: 15.5px; line-height: 1.4;
+    word-wrap: break-word; white-space: pre-wrap;
+  }
+  .msg.mine { align-self: flex-end; background: linear-gradient(135deg, #0090b3, #0057ff); color: #fff; border-bottom-right-radius: 6px; }
+  .msg.theirs { align-self: flex-start; background: var(--panel2); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+  .msg .time { display: block; font-size: 11px; opacity: 0.65; margin-top: 3px; text-align: right; }
+  #typing { padding: 4px 16px; color: var(--muted); font-size: 13px; min-height: 22px; font-style: italic; }
+  .composer {
+    display: flex; gap: 8px; padding: 10px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    background: var(--panel); border-top: 1px solid var(--border); align-items: flex-end;
+  }
+  #composer-input {
+    flex: 1; padding: 13px 15px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 16px; outline: none;
+    resize: none; max-height: 120px; font-family: inherit;
+  }
+  #send-btn {
+    width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--blue), #0057ff); color: #fff; font-size: 20px;
+  }
+
+  /* ---------- Call overlay ---------- */
+  #call-overlay {
+    position: absolute; inset: 0; background: rgba(4,4,12,0.97); z-index: 50;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 28px;
+  }
+  #call-overlay.active { display: flex; }
+  #call-avatar { width: 110px; height: 110px; font-size: 46px; }
+  #call-name { font-size: 27px; font-weight: 900; }
+  #call-status { color: var(--muted); font-size: 15px; }
+  .call-actions { display: flex; gap: 22px; margin-top: 26px; }
+  .call-btn {
+    width: 68px; height: 68px; border-radius: 50%; border: none; cursor: pointer;
+    font-size: 27px; display: flex; align-items: center; justify-content: center; color: #fff;
+  }
+  .call-btn.accept { background: #12c95c; }
+  .call-btn.hangup { background: var(--red); }
+  .call-btn.mute { background: var(--panel2); border: 1px solid var(--border); }
+  .call-btn.muted { background: #fff; color: #000; }
+  .pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+
+  #toast {
+    position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(20px);
+    background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 18px; border-radius: 13px; font-size: 14px; opacity: 0; pointer-events: none;
+    transition: all 0.25s; z-index: 60; max-width: 88%; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Auth -->
+  <div id="auth-screen" class="screen">
+    <div class="logo">ZAQUI<br>MESSENGER</div>
+    <div class="logo-sub">Mobile &middot; contacts only, no strangers</div>
+    <input id="auth-username" class="field" placeholder="Username" autocomplete="username" autocapitalize="none">
+    <input id="auth-password" class="field" type="password" placeholder="Password" autocomplete="current-password">
+    <div id="auth-error" class="auth-error"></div>
+    <button id="auth-submit" class="btn">Log in</button>
+    <div class="auth-switch" id="auth-switch">New here? <a href="#" id="auth-toggle">Create account</a></div>
+  </div>
+
+  <!-- Home / contacts -->
+  <div id="home-screen" class="screen">
+    <div class="header">
+      <div class="title">ZaquiMessenger</div>
+      <div class="spacer"></div>
+      <div id="conn-dot" class="conn-dot"></div>
+      <button id="logout-btn" class="icon-btn" title="Log out">&#9099;</button>
+    </div>
+    <div id="contacts-list"></div>
+    <div class="add-row">
+      <input id="add-username" class="field" placeholder="Add contact by username" autocapitalize="none">
+      <button id="add-btn" class="btn">Add</button>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat-screen" class="screen">
+    <div class="header">
+      <button id="back-btn" class="icon-btn">&#8592;</button>
+      <div class="avatar" id="chat-avatar" style="width:38px;height:38px;font-size:16px;">?</div>
+      <div>
+        <div id="chat-name" style="font-weight:800;">Chat</div>
+        <div id="chat-status" style="color:var(--muted);font-size:12px;">offline</div>
+      </div>
+      <div class="spacer"></div>
+      <button id="call-btn" class="icon-btn" title="Voice call">&#128222;</button>
+    </div>
+    <div id="messages"></div>
+    <div id="typing"></div>
+    <div class="composer">
+      <textarea id="composer-input" rows="1" placeholder="Message"></textarea>
+      <button id="send-btn">&#10148;</button>
+    </div>
+  </div>
+
+  <!-- Call overlay -->
+  <div id="call-overlay">
+    <div class="avatar" id="call-avatar">?</div>
+    <div id="call-name">Name</div>
+    <div id="call-status">Calling…</div>
+    <div class="call-actions">
+      <button id="call-mute" class="call-btn mute" style="display:none;">&#127908;</button>
+      <button id="call-accept" class="call-btn accept" style="display:none;">&#128222;</button>
+      <button id="call-hangup" class="call-btn hangup">&#128222;</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <audio id="remote-audio" autoplay playsinline></audio>
+</div>
+<script>
+'use strict';
+// ZaquiMessenger Mobile — one UI for iOS, Android, and web.
+// Same account everywhere: log in on any device, messages sync through the server.
+// Works from anywhere: EthioDeploy /app, GitHub Pages, or bundled in the app.
+const SERVER = location.hostname.endsWith('ethiodeploy.app')
+  ? location.origin
+  : 'https://zaquimessengermobile-server.ethiodeploy.app';
+const WS_URL = SERVER.replace(/^http/, 'ws') + '/ws';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initial = (name) => esc((name || '?').trim().charAt(0).toUpperCase() || '?');
+const fmtTime = (iso) => {
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+};
+
+let token = localStorage.getItem('zmm_token') || null;
+let me = JSON.parse(localStorage.getItem('zmm_user') || 'null');
+let contacts = [];
+let requests = [];
+let currentChat = null; // contact object
+let ws = null;
+let wsRetryMs = 1000;
+let typingTimer = null;
+let lastTypingSent = 0;
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function notifyNative(title, body) {
+  try {
+    if (window.AndroidBridge && AndroidBridge.notify) AndroidBridge.notify(title, body);
+    if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.zmm) {
+      webkit.messageHandlers.zmm.postMessage({ type: 'notify', title, body });
+    }
+  } catch (e) { /* bridge optional */ }
+}
+function nativeEvent(type) {
+  try {
+    if (window.AndroidBridge && AndroidBridge.event) AndroidBridge.event(type);
+    if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.zmm) {
+      webkit.messageHandlers.zmm.postMessage({ type });
+    }
+  } catch (e) { /* bridge optional */ }
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(SERVER + path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('Error ' + res.status));
+  return data;
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+/* ---------------- Auth ---------------- */
+let authMode = 'login';
+function toggleAuth(e) {
+  e.preventDefault();
+  authMode = authMode === 'login' ? 'signup' : 'login';
+  $('auth-submit').textContent = authMode === 'login' ? 'Log in' : 'Create account';
+  $('auth-switch').innerHTML = authMode === 'login'
+    ? 'New here? <a href="#" id="auth-toggle">Create account</a>'
+    : 'Already have an account? <a href="#" id="auth-toggle">Log in</a>';
+  $('auth-toggle').addEventListener('click', toggleAuth);
+  $('auth-error').textContent = '';
+}
+$('auth-toggle').addEventListener('click', toggleAuth);
+
+async function doAuth() {
+  const username = $('auth-username').value.trim();
+  const password = $('auth-password').value;
+  $('auth-error').textContent = '';
+  $('auth-submit').disabled = true;
+  $('auth-submit').textContent = 'Connecting…';
+  try {
+    const data = await api('/api/' + authMode, {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    token = data.token;
+    me = data.user;
+    localStorage.setItem('zmm_token', token);
+    localStorage.setItem('zmm_user', JSON.stringify(me));
+    enterApp();
+  } catch (err) {
+    $('auth-error').textContent = err.message === 'Failed to fetch'
+      ? 'Server is waking up — try again in a few seconds.'
+      : err.message;
+  } finally {
+    $('auth-submit').disabled = false;
+    $('auth-submit').textContent = authMode === 'login' ? 'Log in' : 'Create account';
+  }
+}
+$('auth-submit').addEventListener('click', doAuth);
+$('auth-password').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth(); });
+
+$('logout-btn').addEventListener('click', () => {
+  token = null; me = null; currentChat = null;
+  localStorage.removeItem('zmm_token');
+  localStorage.removeItem('zmm_user');
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  showScreen('auth-screen');
+});
+
+/* ---------------- WebSocket ---------------- */
+function connectWs() {
+  if (!token) return;
+  ws = new WebSocket(WS_URL + '?token=' + encodeURIComponent(token));
+
+  ws.onopen = () => {
+    wsRetryMs = 1000;
+    $('conn-dot').classList.add('on');
+  };
+
+  ws.onclose = () => {
+    $('conn-dot').classList.remove('on');
+    if (!token) return;
+    setTimeout(connectWs, wsRetryMs);
+    wsRetryMs = Math.min(wsRetryMs * 2, 30000);
+  };
+
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+
+  ws.onmessage = (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch (e) { return; }
+    handleWsMessage(msg);
+  };
+}
+
+function wsSend(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+// Keep the socket warm through proxies.
+setInterval(() => wsSend({ type: 'ping' }), 25000);
+
+function handleWsMessage(msg) {
+  if (msg.type === 'ready') {
+    refreshHome();
+    if (currentChat) loadHistory(currentChat, false);
+  } else if (msg.type === 'message') {
+    onIncomingMessage(msg);
+  } else if (msg.type === 'typing') {
+    if (currentChat && msg.from === currentChat.id) {
+      $('typing').textContent = currentChat.username + ' is typing…';
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => { $('typing').textContent = ''; }, 3000);
+    }
+  } else if (msg.type === 'presence') {
+    const c = contacts.find((x) => x.id === msg.userId);
+    if (c) {
+      c.online = msg.online;
+      renderContacts();
+      if (currentChat && currentChat.id === msg.userId) updateChatStatus();
+    }
+  } else if (msg.type === 'contact-request') {
+    toast(msg.user.username + ' wants to be contacts');
+    notifyNative('ZaquiMessenger', msg.user.username + ' sent you a contact request');
+    refreshHome();
+  } else if (msg.type === 'contact-accepted') {
+    toast('You and ' + msg.user.username + ' are contacts now');
+    refreshHome();
+  } else if (msg.type === 'call') {
+    onCallSignal(msg);
+  }
+}
+
+/* ---------------- Home ---------------- */
+async function refreshHome() {
+  try {
+    const data = await api('/api/me');
+    me = data.user;
+    contacts = data.contacts;
+    requests = data.requests;
+    renderContacts();
+  } catch (err) {
+    if (String(err.message).includes('Log in')) $('logout-btn').click();
+  }
+}
+
+function renderContacts() {
+  const list = $('contacts-list');
+  let html = '';
+
+  if (requests.length) {
+    html += '<div class="section-label">REQUESTS</div>';
+    for (const r of requests) {
+      html += `<div class="contact">
+        <div class="avatar">${initial(r.username)}</div>
+        <div class="meta"><div class="name">${esc(r.username)}</div>
+        <div class="status">wants to be contacts</div></div>
+        <div class="req-actions">
+          <button class="req-accept" data-accept="${r.id}">Accept</button>
+          <button class="req-decline" data-decline="${r.id}">No</button>
+        </div>
+      </div>`;
+    }
+  }
+
+  html += '<div class="section-label">CONTACTS</div>';
+  if (!contacts.length) {
+    html += '<div class="empty">No contacts yet.<br>Add someone by username below —<br>they accept, then you can chat and call.</div>';
+  }
+  for (const c of contacts) {
+    html += `<div class="contact" data-open="${c.id}">
+      <div class="avatar">${initial(c.username)}<span class="dot ${c.online ? 'on' : ''}"></span></div>
+      <div class="meta"><div class="name">${esc(c.username)}</div>
+      <div class="status">${c.online ? 'online' : 'offline'}</div></div>
+      ${c.unread ? `<div class="badge">${c.unread}</div>` : ''}
+    </div>`;
+  }
+  list.innerHTML = html;
+
+  list.querySelectorAll('[data-open]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const c = contacts.find((x) => x.id === Number(el.dataset.open));
+      if (c) openChat(c);
+    });
+  });
+  list.querySelectorAll('[data-accept]').forEach((el) => {
+    el.addEventListener('click', () => respondRequest(Number(el.dataset.accept), true));
+  });
+  list.querySelectorAll('[data-decline]').forEach((el) => {
+    el.addEventListener('click', () => respondRequest(Number(el.dataset.decline), false));
+  });
+}
+
+async function respondRequest(userId, accept) {
+  try {
+    await api('/api/contacts/respond', {
+      method: 'POST',
+      body: JSON.stringify({ userId, accept }),
+    });
+    refreshHome();
+  } catch (err) { toast(err.message); }
+}
+
+$('add-btn').addEventListener('click', async () => {
+  const username = $('add-username').value.trim();
+  if (!username) return;
+  try {
+    const data = await api('/api/contacts/request', {
+      method: 'POST',
+      body: JSON.stringify({ username }),
+    });
+    $('add-username').value = '';
+    toast(data.accepted ? 'You are contacts now' : 'Request sent to ' + data.user.username);
+    refreshHome();
+  } catch (err) { toast(err.message); }
+});
+/* ---------------- Chat ---------------- */
+function updateChatStatus() {
+  $('chat-status').textContent = currentChat && currentChat.online ? 'online' : 'offline';
+}
+
+function openChat(contact) {
+  currentChat = contact;
+  $('chat-name').textContent = contact.username;
+  $('chat-avatar').textContent = (contact.username || '?').charAt(0).toUpperCase();
+  updateChatStatus();
+  $('messages').innerHTML = '';
+  $('typing').textContent = '';
+  showScreen('chat-screen');
+  contact.unread = 0;
+  renderContacts();
+  loadHistory(contact, true);
+  wsSend({ type: 'read', to: contact.id });
+}
+
+$('back-btn').addEventListener('click', () => {
+  currentChat = null;
+  showScreen('home-screen');
+  refreshHome();
+});
+
+async function loadHistory(contact, scroll) {
+  try {
+    const data = await api('/api/messages/' + contact.id);
+    if (!currentChat || currentChat.id !== contact.id) return;
+    const box = $('messages');
+    box.innerHTML = '';
+    for (const m of data.messages) appendMessage(m, false);
+    if (scroll) box.scrollTop = box.scrollHeight;
+  } catch (err) { toast(err.message); }
+}
+
+function appendMessage(m, scroll = true) {
+  const mine = m.sender_id === me.id || m.from === me.id;
+  const div = document.createElement('div');
+  div.className = 'msg ' + (mine ? 'mine' : 'theirs');
+  div.innerHTML = esc(m.body) + `<span class="time">${fmtTime(m.created_at || m.createdAt)}</span>`;
+  const box = $('messages');
+  box.appendChild(div);
+  if (scroll) box.scrollTop = box.scrollHeight;
+}
+
+function onIncomingMessage(msg) {
+  const otherId = msg.from === me.id ? msg.to : msg.from;
+  if (currentChat && currentChat.id === otherId) {
+    appendMessage(msg);
+    if (msg.from !== me.id) wsSend({ type: 'read', to: otherId });
+    return;
+  }
+  if (msg.from !== me.id) {
+    const c = contacts.find((x) => x.id === msg.from);
+    if (c) { c.unread = (c.unread || 0) + 1; renderContacts(); }
+    notifyNative(msg.fromUsername || 'ZaquiMessenger', msg.body);
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      new Notification(msg.fromUsername || 'ZaquiMessenger', { body: msg.body });
+    }
+  }
+}
+
+function sendMessage() {
+  const input = $('composer-input');
+  const body = input.value.trim();
+  if (!body || !currentChat) return;
+  wsSend({ type: 'message', to: currentChat.id, body });
+  input.value = '';
+  input.style.height = 'auto';
+  // Server echoes our message back, which renders it (and syncs other devices).
+}
+$('send-btn').addEventListener('click', sendMessage);
+$('composer-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+$('composer-input').addEventListener('input', (e) => {
+  e.target.style.height = 'auto';
+  e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+  const now = Date.now();
+  if (currentChat && now - lastTypingSent > 2000) {
+    lastTypingSent = now;
+    wsSend({ type: 'typing', to: currentChat.id });
+  }
+});
+
+/* ---------------- Voice calls (WebRTC) ---------------- */
+let pc = null;
+let localStream = null;
+let callState = 'idle'; // idle | outgoing | incoming | active
+let callPeer = null;    // { id, username }
+let pendingIce = [];
+let callStartedAt = null;
+let callTimer = null;
+let ringCtx = null;
+let ringInterval = null;
+let wakeLock = null;
+
+function startRing() {
+  stopRing();
+  try {
+    ringCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const beep = () => {
+      const osc = ringCtx.createOscillator();
+      const gain = ringCtx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.value = 0.06;
+      osc.connect(gain).connect(ringCtx.destination);
+      osc.start();
+      osc.stop(ringCtx.currentTime + 0.35);
+    };
+    beep();
+    ringInterval = setInterval(beep, 1400);
+  } catch (e) { /* no ringtone, fine */ }
+  if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
+}
+function stopRing() {
+  if (ringInterval) clearInterval(ringInterval);
+  ringInterval = null;
+  if (ringCtx) { ringCtx.close().catch(() => {}); ringCtx = null; }
+  if (navigator.vibrate) navigator.vibrate(0);
+}
+
+function showCallOverlay(status) {
+  $('call-name').textContent = callPeer ? callPeer.username : '';
+  $('call-avatar').textContent = callPeer ? callPeer.username.charAt(0).toUpperCase() : '?';
+  $('call-avatar').classList.toggle('pulse', callState === 'incoming' || callState === 'outgoing');
+  $('call-status').textContent = status;
+  $('call-accept').style.display = callState === 'incoming' ? 'flex' : 'none';
+  $('call-mute').style.display = callState === 'active' ? 'flex' : 'none';
+  $('call-overlay').classList.add('active');
+}
+function hideCallOverlay() {
+  $('call-overlay').classList.remove('active');
+  stopRing();
+}
+
+async function getIceServers() {
+  const data = await api('/api/ice');
+  return data.iceServers;
+}
+
+async function makePeerConnection() {
+  const iceServers = await getIceServers();
+  pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'relay' });
+  pc.onicecandidate = (e) => {
+    if (e.candidate && callPeer) {
+      wsSend({ type: 'call', to: callPeer.id, data: { kind: 'ice', candidate: e.candidate } });
+    }
+  };
+  pc.ontrack = (e) => {
+    $('remote-audio').srcObject = e.streams[0];
+    $('remote-audio').play().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (!pc) return;
+    if (pc.connectionState === 'connected' && callState !== 'active') {
+      callState = 'active';
+      callStartedAt = Date.now();
+      stopRing();
+      showCallOverlay('0:00');
+      callTimer = setInterval(() => {
+        const s = Math.floor((Date.now() - callStartedAt) / 1000);
+        $('call-status').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      }, 1000);
+    } else if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && callState === 'active') {
+      endCall('Call ended');
+    }
+  };
+  return pc;
+}
+
+async function getMic() {
+  localStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    video: false,
+  });
+  for (const track of localStream.getAudioTracks()) pc.addTrack(track, localStream);
+}
+
+async function startCall(contact) {
+  if (callState !== 'idle') return;
+  callPeer = { id: contact.id, username: contact.username };
+  callState = 'outgoing';
+  showCallOverlay('Calling…');
+  nativeEvent('callStarted');
+  try {
+    await makePeerConnection();
+    await getMic();
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    wsSend({ type: 'call', to: callPeer.id, data: { kind: 'offer', sdp: pc.localDescription } });
+    startRing();
+    if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
+  } catch (err) {
+    endCall('Mic blocked — allow microphone access');
+  }
+}
+
+async function acceptCall() {
+  if (callState !== 'incoming' || !callPeer || !callPeer.offer) return;
+  stopRing();
+  callState = 'active';
+  showCallOverlay('Connecting…');
+  nativeEvent('callStarted');
+  try {
+    await makePeerConnection();
+    await getMic();
+    await pc.setRemoteDescription(callPeer.offer);
+    for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
+    pendingIce = [];
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    wsSend({ type: 'call', to: callPeer.id, data: { kind: 'answer', sdp: pc.localDescription } });
+    if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
+  } catch (err) {
+    endCall('Mic blocked — allow microphone access');
+  }
+}
+
+function endCall(message) {
+  const wasActive = callState !== 'idle';
+  callState = 'idle';
+  callPeer = null;
+  pendingIce = [];
+  if (callTimer) clearInterval(callTimer);
+  callTimer = null;
+  if (pc) { pc.close(); pc = null; }
+  if (localStream) { localStream.getTracks().forEach((t) => t.stop()); localStream = null; }
+  $('remote-audio').srcObject = null;
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  hideCallOverlay();
+  if (wasActive) nativeEvent('callEnded');
+  if (message) toast(message);
+}
+
+async function onCallSignal(msg) {
+  const data = msg.data || {};
+  if (data.kind === 'offer') {
+    if (callState !== 'idle') {
+      wsSend({ type: 'call', to: msg.from, data: { kind: 'busy' } });
+      return;
+    }
+    callPeer = { id: msg.from, username: msg.fromUsername || 'Someone', offer: data.sdp };
+    callState = 'incoming';
+    showCallOverlay('Incoming voice call');
+    startRing();
+    notifyNative('ZaquiMessenger', (msg.fromUsername || 'Someone') + ' is calling you');
+  } else if (data.kind === 'answer') {
+    if (pc && callState === 'outgoing') {
+      await pc.setRemoteDescription(data.sdp).catch(() => {});
+      for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
+      pendingIce = [];
+      stopRing();
+      showCallOverlay('Connecting…');
+    }
+  } else if (data.kind === 'ice') {
+    if (pc && pc.remoteDescription) {
+      await pc.addIceCandidate(data.candidate).catch(() => {});
+    } else {
+      pendingIce.push(data.candidate);
+    }
+  } else if (data.kind === 'hangup') {
+    endCall(callState === 'incoming' ? 'Missed call' : 'Call ended');
+  } else if (data.kind === 'decline') {
+    endCall('Call declined');
+  } else if (data.kind === 'busy') {
+    endCall('They are on another call');
+  }
+}
+
+$('call-btn').addEventListener('click', () => { if (currentChat) startCall(currentChat); });
+$('call-accept').addEventListener('click', acceptCall);
+$('call-hangup').addEventListener('click', () => {
+  if (callPeer) {
+    wsSend({
+      type: 'call',
+      to: callPeer.id,
+      data: { kind: callState === 'incoming' ? 'decline' : 'hangup' },
+    });
+  }
+  endCall(null);
+});
+$('call-mute').addEventListener('click', () => {
+  if (!localStream) return;
+  const track = localStream.getAudioTracks()[0];
+  track.enabled = !track.enabled;
+  $('call-mute').classList.toggle('muted', !track.enabled);
+});
+
+/* ---------------- Boot ---------------- */
+function enterApp() {
+  showScreen('home-screen');
+  connectWs();
+  refreshHome();
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+}
+
+if (token && me) {
+  enterApp();
+} else {
+  showScreen('auth-screen');
+}
+</script>
+</body>
+</html>
