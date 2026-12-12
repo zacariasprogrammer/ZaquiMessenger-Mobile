@@ -23,7 +23,7 @@ jobs:
 
       - name: Generate app icon
         run: |
-          pip3 install --quiet pillow
+          pip3 install --quiet --break-system-packages pillow
           python3 ios/make-icon.py
 
       - name: Install XcodeGen
