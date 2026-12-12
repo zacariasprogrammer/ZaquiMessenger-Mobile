@@ -260,6 +260,7 @@
       <div class="title">ZaquiMessenger</div>
       <div class="spacer"></div>
       <div id="conn-dot" class="conn-dot"></div>
+      <button id="notif-btn" class="icon-btn" title="Notifications">🔔</button>
       <button id="lang-btn" class="icon-btn" title="Language / Idioma">🌐</button>
       <button id="logout-btn" class="icon-btn" title="Log out">⏻</button>
     </div>
@@ -353,6 +354,9 @@ const STRINGS = {
     isCalling: ' is calling you',
     reconnecting: 'Reconnecting…',
     sentRequest: ' sent you a contact request',
+    notifOn: 'Notifications ON 🔔', notifOff: 'Tap the bell to turn notifications on',
+    notifBlocked: 'Notifications are blocked in browser settings',
+    notifIos: 'On iPhone: Share → Add to Home Screen first, then tap the bell',
   },
   es: {
     tagline: 'Habla con tu gente. Sin extraños.',
@@ -382,6 +386,9 @@ const STRINGS = {
     isCalling: ' te está llamando',
     reconnecting: 'Reconectando…',
     sentRequest: ' te envió una solicitud de contacto',
+    notifOn: 'Notificaciones ACTIVADAS 🔔', notifOff: 'Toca la campana para activar notificaciones',
+    notifBlocked: 'Las notificaciones están bloqueadas en el navegador',
+    notifIos: 'En iPhone: Compartir → Agregar a pantalla de inicio, luego toca la campana',
   },
 };
 let lang = localStorage.getItem('zmm_lang')
@@ -423,6 +430,7 @@ function applyLanguage() {
   renderContacts();
 }
 function setLanguage(next) {
+  setTimeout(updateNotifBtn, 0);
   lang = next;
   localStorage.setItem('zmm_lang', lang);
   applyLanguage();
@@ -431,6 +439,16 @@ document.querySelectorAll('.lang-btn').forEach((b) => {
   b.addEventListener('click', () => setLanguage(b.dataset.lang));
 });
 $('lang-btn').addEventListener('click', () => setLanguage(lang === 'en' ? 'es' : 'en'));
+$('notif-btn').addEventListener('click', async () => {
+  if (!('Notification' in window)) { toast(t('notifIos')); return; }
+  if (Notification.permission === 'granted') { toast(t('notifOn')); notifyWeb('ZaquiMessenger', t('notifOn'), 'zmm-test'); return; }
+  if (Notification.permission === 'denied') { toast(t('notifBlocked')); return; }
+  const res = await Notification.requestPermission().catch(() => 'denied');
+  updateNotifBtn();
+  toast(res === 'granted' ? t('notifOn') : t('notifBlocked'));
+  if (res === 'granted') notifyWeb('ZaquiMessenger', t('notifOn'), 'zmm-test');
+});
+updateNotifBtn();
 
 function toast(msg) {
   const el = $('toast');
@@ -447,6 +465,25 @@ function notifyNative(title, body) {
       webkit.messageHandlers.zmm.postMessage({ type: 'notify', title, body });
     }
   } catch (e) { /* bridge optional */ }
+}
+let swReg = null;
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !location.hostname.includes('ethiodeploy')) {
+  navigator.serviceWorker.register('sw.js').then((r) => { swReg = r; }).catch(() => {});
+}
+function notifyWeb(title, body, tag) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body, tag: tag || 'zmm', icon: 'icon-192.png', badge: 'icon-192.png', vibrate: [200, 100, 200] };
+  try {
+    if (swReg && swReg.showNotification) swReg.showNotification(title, opts);
+    else { const n = new Notification(title, opts); n.onclick = () => { window.focus(); n.close(); }; }
+  } catch (e) { /* notifications optional */ }
+}
+function updateNotifBtn() {
+  const b = $('notif-btn');
+  if (!b) return;
+  const on = 'Notification' in window && Notification.permission === 'granted';
+  b.textContent = on ? '🔔' : '🔕';
+  b.title = on ? t('notifOn') : t('notifOff');
 }
 function nativeEvent(type) {
   try {
@@ -567,6 +604,7 @@ function handleWsMessage(msg) {
   } else if (msg.type === 'contact-request') {
     toast(msg.user.username + t('wantsToast'));
     notifyNative('ZaquiMessenger', msg.user.username + t('sentRequest'));
+    if (document.hidden) notifyWeb('ZaquiMessenger', msg.user.username + t('sentRequest'), 'zmm-request');
     refreshHome();
   } else if (msg.type === 'contact-accepted') {
     toast(t('acceptedToast').replace('{name}', msg.user.username));
@@ -705,16 +743,17 @@ function onIncomingMessage(msg) {
   const otherId = msg.from === me.id ? msg.to : msg.from;
   if (currentChat && currentChat.id === otherId) {
     appendMessage(msg);
-    if (msg.from !== me.id) wsSend({ type: 'read', to: otherId });
+    if (msg.from !== me.id) {
+      wsSend({ type: 'read', to: otherId });
+      if (document.hidden) notifyWeb(msg.fromUsername || currentChat.username, msg.body, 'zmm-msg-' + msg.from);
+    }
     return;
   }
   if (msg.from !== me.id) {
     const c = contacts.find((x) => x.id === msg.from);
     if (c) { c.unread = (c.unread || 0) + 1; renderContacts(); }
     notifyNative(msg.fromUsername || 'ZaquiMessenger', msg.body);
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification(msg.fromUsername || 'ZaquiMessenger', { body: msg.body });
-    }
+    if (document.hidden) notifyWeb(msg.fromUsername || 'ZaquiMessenger', msg.body, 'zmm-msg-' + msg.from);
   }
 }
 
@@ -1009,6 +1048,7 @@ async function onCallSignal(msg) {
     showCallOverlay(callVideo ? t('incomingVideo') : t('incomingVoice'));
     startRing();
     notifyNative('ZaquiMessenger', (msg.fromUsername || 'Someone') + t('isCalling'));
+    if (document.hidden) notifyWeb('ZaquiMessenger', (msg.fromUsername || 'Someone') + t('isCalling'), 'zmm-call');
   } else if (data.kind === 'answer') {
     if (pc && callState === 'active' && pc.signalingState === 'have-local-offer') {
       await pc.setRemoteDescription(data.sdp).catch(() => {});
