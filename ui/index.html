@@ -343,6 +343,7 @@ const STRINGS = {
     callFailed: 'Call failed: ',
     mute: 'Mute', camera: 'Camera', flip: 'Flip', answer: 'Answer', hangup: 'Hang up',
     isCalling: ' is calling you',
+    reconnecting: 'Reconnecting…',
     sentRequest: ' sent you a contact request',
   },
   es: {
@@ -371,6 +372,7 @@ const STRINGS = {
     callFailed: 'La llamada falló: ',
     mute: 'Silencio', camera: 'Cámara', flip: 'Girar', answer: 'Contestar', hangup: 'Colgar',
     isCalling: ' te está llamando',
+    reconnecting: 'Reconectando…',
     sentRequest: ' te envió una solicitud de contacto',
   },
 };
@@ -744,6 +746,8 @@ let ringCtx = null;
 let ringInterval = null;
 let wakeLock = null;
 let connectTimeout = null;
+let isCaller = false;
+let iceRestarts = 0;
 
 function startRing() {
   stopRing();
@@ -825,10 +829,21 @@ async function makePeerConnection() {
   };
   pc.oniceconnectionstatechange = () => {
     if (!pc) return;
-    if (pc.iceConnectionState === 'failed') {
-      endCall(t('connFailed'));
-    } else if (pc.iceConnectionState === 'checking' && callState !== 'active') {
+    const st = pc.iceConnectionState;
+    if (st === 'disconnected' && callState === 'active') {
+      $('call-status').textContent = t('reconnecting');
+      setTimeout(() => { if (pc && pc.iceConnectionState === 'disconnected') tryIceRestart(); }, 2500);
+    } else if (st === 'failed') {
+      if (callState === 'active' && iceRestarts < 2) {
+        $('call-status').textContent = t('reconnecting');
+        tryIceRestart();
+      } else {
+        endCall(t('connFailed'));
+      }
+    } else if (st === 'checking' && callState !== 'active') {
       $('call-status').textContent = t('findingRelay');
+    } else if (st === 'connected' && callStartedAt) {
+      // timer text resumes on next tick
     }
   };
   pc.onconnectionstatechange = () => {
@@ -855,9 +870,17 @@ async function getMedia(video) {
   }
   localStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    video: video ? { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+    video: video ? { facingMode, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24 } } : false,
   });
   for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
+  const vSender = pc.getSenders().find((snd) => snd.track && snd.track.kind === 'video');
+  if (vSender) {
+    const params = vSender.getParameters();
+    if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+    params.encodings[0].maxBitrate = 900000;
+    params.degradationPreference = 'balanced';
+    vSender.setParameters(params).catch(() => {});
+  }
   if (video) {
     $('local-video').srcObject = localStream;
     $('local-video').play().catch(() => {});
@@ -867,6 +890,8 @@ async function getMedia(video) {
 async function startCall(contact, video) {
   if (callState !== 'idle') return;
   callPeer = { id: contact.id, username: contact.username, video };
+  isCaller = true;
+  iceRestarts = 0;
   callVideo = video;
   callState = 'outgoing';
   showCallOverlay(t('calling'));
@@ -939,21 +964,47 @@ function endCall(message) {
   if (message) toast(message);
 }
 
+async function tryIceRestart() {
+  if (!pc || !callPeer || callState !== 'active') return;
+  if (!isCaller) return; // caller drives renegotiation, callee answers
+  iceRestarts += 1;
+  try {
+    pc.restartIce();
+    const offer = await pc.createOffer({ iceRestart: true });
+    await pc.setLocalDescription(offer);
+    wsSend({ type: 'call', to: callPeer.id, data: { kind: 'offer', sdp: pc.localDescription, video: callVideo, restart: true } });
+  } catch (e) { /* next failure ends the call cleanly */ }
+}
+
 async function onCallSignal(msg) {
   const data = msg.data || {};
   if (data.kind === 'offer') {
+    // ICE restart renegotiation mid-call
+    if (callState === 'active' && callPeer && msg.from === callPeer.id && pc) {
+      try {
+        await pc.setRemoteDescription(data.sdp);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        wsSend({ type: 'call', to: callPeer.id, data: { kind: 'answer', sdp: pc.localDescription } });
+      } catch (e) { /* ignore */ }
+      return;
+    }
     if (callState !== 'idle') {
       wsSend({ type: 'call', to: msg.from, data: { kind: 'busy' } });
       return;
     }
     callPeer = { id: msg.from, username: msg.fromUsername || 'Someone', offer: data.sdp, video: Boolean(data.video) };
+    isCaller = false;
+    iceRestarts = 0;
     callVideo = Boolean(data.video);
     callState = 'incoming';
     showCallOverlay(callVideo ? t('incomingVideo') : t('incomingVoice'));
     startRing();
     notifyNative('ZaquiMessenger', (msg.fromUsername || 'Someone') + t('isCalling'));
   } else if (data.kind === 'answer') {
-    if (pc && callState === 'outgoing') {
+    if (pc && callState === 'active' && pc.signalingState === 'have-local-offer') {
+      await pc.setRemoteDescription(data.sdp).catch(() => {});
+    } else if (pc && callState === 'outgoing') {
       await pc.setRemoteDescription(data.sdp).catch(() => {});
       for (const c of pendingIce) await pc.addIceCandidate(c).catch(() => {});
       pendingIce = [];
@@ -1008,7 +1059,7 @@ $('call-flip').addEventListener('click', async () => {
   facingMode = facingMode === 'user' ? 'environment' : 'user';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: { facingMode, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 24 } },
       audio: false,
     });
     const newTrack = stream.getVideoTracks()[0];
