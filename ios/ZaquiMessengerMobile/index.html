@@ -889,7 +889,7 @@ async function makePeerConnection() {
       $('call-status').textContent = t('reconnecting');
       setTimeout(() => { if (pc && pc.iceConnectionState === 'disconnected') tryIceRestart(); }, 2500);
     } else if (st === 'failed') {
-      if (callState === 'active' && iceRestarts < 2) {
+      if (callState === 'active' && iceRestarts < 4) {
         $('call-status').textContent = t('reconnecting');
         tryIceRestart();
       } else {
@@ -898,7 +898,7 @@ async function makePeerConnection() {
     } else if (st === 'checking' && callState !== 'active') {
       $('call-status').textContent = t('findingRelay');
     } else if (st === 'connected' && callStartedAt) {
-      // timer text resumes on next tick
+      iceRestarts = 0; // healthy again: fresh restart budget
     }
   };
   pc.onconnectionstatechange = () => {
@@ -912,7 +912,14 @@ async function makePeerConnection() {
         const s = Math.floor((Date.now() - callStartedAt) / 1000);
         $('call-status').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
       }, 1000);
-    } else if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && callState === 'active') {
+    } else if (pc.connectionState === 'disconnected' && callState === 'active') {
+      // Transient network hiccup: show reconnecting, let ICE restart heal it.
+      $('call-status').textContent = t('reconnecting');
+      setTimeout(() => { if (pc && pc.connectionState === 'disconnected') tryIceRestart(); }, 2500);
+    } else if (pc.connectionState === 'failed' && callState === 'active') {
+      if (iceRestarts < 4) { $('call-status').textContent = t('reconnecting'); tryIceRestart(); }
+      else endCall(t('connFailed'));
+    } else if (pc.connectionState === 'closed' && callState === 'active') {
       endCall(t('callEnded'));
     }
   };
@@ -1013,7 +1020,10 @@ function endCall(message) {
 
 async function tryIceRestart() {
   if (!pc || !callPeer || callState !== 'active') return;
-  if (!isCaller) return; // caller drives renegotiation, callee answers
+  if (!isCaller) {
+    wsSend({ type: 'call', to: callPeer.id, data: { kind: 'restart-request' } });
+    return;
+  }
   iceRestarts += 1;
   try {
     pc.restartIce();
@@ -1049,6 +1059,8 @@ async function onCallSignal(msg) {
     startRing();
     notifyNative('ZaquiMessenger', (msg.fromUsername || 'Someone') + t('isCalling'));
     if (document.hidden) notifyWeb('ZaquiMessenger', (msg.fromUsername || 'Someone') + t('isCalling'), 'zmm-call');
+  } else if (data.kind === 'restart-request') {
+    if (callState === 'active' && isCaller) tryIceRestart();
   } else if (data.kind === 'answer') {
     if (pc && callState === 'active' && pc.signalingState === 'have-local-offer') {
       await pc.setRemoteDescription(data.sdp).catch(() => {});
