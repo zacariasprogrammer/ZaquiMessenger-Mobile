@@ -862,6 +862,9 @@ async function makePeerConnection() {
       .filter((u) => /^(stun|turn|turns):/.test(u));
     if (urls.length) iceServers.push({ ...entry, urls });
   }
+  window.__zmmRelays = iceServers.flatMap((e) => e.urls)
+    .filter((u) => u.startsWith('turn'))
+    .map((u) => u.replace(/^turns?:/, '').split(/[:?]/)[0]);
   // 'all' = try direct first, fall back to the TURN relay.
   // Relay-only dies completely if the TURN server/creds have a bad day.
   pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'all' });
@@ -893,7 +896,7 @@ async function makePeerConnection() {
         $('call-status').textContent = t('reconnecting');
         tryIceRestart();
       } else {
-        endCall(t('connFailed'));
+        endCall(t('connFailed') + ' [' + ((window.__zmmRelays || []).join(', ') || 'no relay loaded') + ']');
       }
     } else if (st === 'checking' && callState !== 'active') {
       $('call-status').textContent = t('findingRelay');
@@ -918,7 +921,7 @@ async function makePeerConnection() {
       setTimeout(() => { if (pc && pc.connectionState === 'disconnected') tryIceRestart(); }, 2500);
     } else if (pc.connectionState === 'failed' && callState === 'active') {
       if (iceRestarts < 4) { $('call-status').textContent = t('reconnecting'); tryIceRestart(); }
-      else endCall(t('connFailed'));
+      else endCall(t('connFailed') + ' [' + ((window.__zmmRelays || []).join(', ') || 'no relay loaded') + ']');
     } else if (pc.connectionState === 'closed' && callState === 'active') {
       endCall(t('callEnded'));
     }
@@ -991,7 +994,7 @@ function armConnectTimeout() {
   connectTimeout = setTimeout(() => {
     if (callState === 'outgoing' || callState === 'incoming') return;
     if (callState !== 'active' || !callStartedAt) {
-      endCall(t('couldNotConnect'));
+      endCall(t('couldNotConnect') + ' [' + ((window.__zmmRelays || []).join(', ') || 'no relay loaded') + ']');
     }
   }, 25000);
 }
