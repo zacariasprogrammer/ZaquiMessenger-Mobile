@@ -55,7 +55,9 @@
   <button class="backup" onclick="openApp('backup')">Use backup domain</button>
   <button class="main" onclick="openApp('main')">Use main domain</button>
 
-  <p class="note">Your choice is saved on this device. The app also falls back to backup by itself if main does not answer.</p>
+  <button class="main" onclick="clearChoice()">Auto (main first, backup if down)</button>
+  <p class="note" id="mode-note"></p>
+  <p class="note">This dashboard lives on GitHub Pages, not on the server. Buttons and your saved choice work even if the server is fully down. Only the Online/Down lights ask the server.</p>
 </div>
 <script>
 const MAIN = 'https://zaquimessengermobile-server.ethiodeploy.app';
@@ -73,6 +75,19 @@ async function check(url, dotId, statusId) {
     dot.className = 'dot down'; st.textContent = 'Down'; st.style.color = '#ff2a4d';
   }
 }
+function clearChoice() {
+  localStorage.removeItem('zmm_server_mode');
+  showMode();
+  location.href = './';
+}
+function showMode() {
+  const m = localStorage.getItem('zmm_server_mode');
+  document.getElementById('mode-note').textContent =
+    m === 'backup' ? 'Saved on this device: backup domain.' :
+    m === 'main' ? 'Saved on this device: main domain.' :
+    'Saved on this device: auto.';
+}
+showMode();
 function openApp(mode) {
   localStorage.setItem('zmm_server_mode', mode);
   location.href = './?server=' + mode;
