@@ -319,10 +319,26 @@
 // ZaquiMessenger Mobile — one UI for iOS, Android, and web.
 // Same account everywhere: log in on any device, messages sync through the server.
 // Works from anywhere: EthioDeploy /app, GitHub Pages, or bundled in the app.
-const SERVER = location.hostname.endsWith('ethiodeploy.app') || location.hostname.endsWith('ethiodeploy.xyz')
+// Main address is .app; .xyz is only a backup if .app is unreachable.
+const SERVER_MAIN = 'https://zaquimessengermobile-server.ethiodeploy.app';
+const SERVER_BACKUP = 'https://zaquimessengermobile-server.ethiodeploy.xyz';
+let SERVER = (location.hostname.endsWith('ethiodeploy.app') || location.hostname.endsWith('ethiodeploy.xyz'))
   ? location.origin
-  : 'https://zaquimessengermobile-server.ethiodeploy.xyz';
-const WS_URL = SERVER.replace(/^http/, 'ws') + '/ws';
+  : SERVER_MAIN;
+const wsUrl = () => SERVER.replace(/^http/, 'ws') + '/ws';
+// Probe the main address; fall back to the backup only if it does not answer.
+(async () => {
+  if (SERVER !== SERVER_MAIN) return;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(SERVER_MAIN + '/', { signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) throw new Error('main not ok');
+  } catch (e) {
+    SERVER = SERVER_BACKUP;
+  }
+})();
 
 /* ---------------- Languages (English / Español) ---------------- */
 const STRINGS = {
@@ -562,7 +578,7 @@ $('logout-btn').addEventListener('click', () => {
 /* ---------------- WebSocket ---------------- */
 function connectWs() {
   if (!token) return;
-  ws = new WebSocket(WS_URL + '?token=' + encodeURIComponent(token));
+  ws = new WebSocket(wsUrl() + '?token=' + encodeURIComponent(token));
   ws.onopen = () => { wsRetryMs = 1000; $('conn-dot').classList.add('on'); };
   ws.onclose = () => {
     $('conn-dot').classList.remove('on');
