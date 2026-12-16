@@ -56,6 +56,12 @@
   <button class="main" onclick="openApp('main')">Use main domain</button>
 
   <button class="main" onclick="clearChoice()">Auto (main first, backup if down)</button>
+
+  <p class="sub" style="margin:24px 0 8px"><b>Global switch — controls the website for everybody</b></p>
+  <button class="backup" onclick="globalSwitch('backup')">🌍 Everyone use backup domain</button>
+  <button class="main" onclick="globalSwitch('main')">🌍 Everyone use main domain</button>
+  <button class="main" onclick="globalSwitch('auto')">🌍 Everyone auto</button>
+  <p class="note" id="global-note"></p>
   <p class="note" id="mode-note"></p>
   <p class="note">This dashboard lives on GitHub Pages, not on the server. Buttons and your saved choice work even if the server is fully down. Only the Online/Down lights ask the server.</p>
 </div>
@@ -92,9 +98,55 @@ function openApp(mode) {
   localStorage.setItem('zmm_server_mode', mode);
   location.href = './?server=' + mode;
 }
+async function globalSwitch(mode) {
+  const note = document.getElementById('global-note');
+  let token = localStorage.getItem('zmm_gh_token');
+  if (!token) {
+    token = prompt('One-time setup: paste a GitHub fine-grained token with Contents read/write on ZaquiMessenger-Mobile only. It stays on this device.');
+    if (!token) { note.textContent = 'No token, no global switch. Local buttons above still work.'; return; }
+    localStorage.setItem('zmm_gh_token', token.trim());
+  }
+  note.textContent = 'Switching everyone to ' + mode + '…';
+  try {
+    const api = 'https://api.github.com/repos/zacariasprogrammer/ZaquiMessenger-Mobile/contents/config.json';
+    const head = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+    const cur = await (await fetch(api, { headers: head })).json();
+    const body = { message: 'Dashboard global switch: ' + mode,
+      content: btoa(JSON.stringify({ server: mode })), sha: cur.sha };
+    const r = await fetch(api, { method: 'PUT', headers: head, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('GitHub said ' + r.status);
+    note.textContent = 'Done. Everyone switches to ' + mode + ' within about a minute (GitHub Pages refresh).';
+  } catch (e) {
+    note.textContent = 'Failed: ' + e.message + '. Token may be wrong or expired — clear it and retry.';
+    localStorage.removeItem('zmm_gh_token');
+  }
+}
 check(MAIN, 'dot-main', 'status-main');
 check(BACKUP, 'dot-backup', 'status-backup');
-setInterval(() => { check(MAIN, 'dot-main', 'status-main'); check(BACKUP, 'dot-backup', 'status-backup'); }, 30000);
+setInterval(() => { async function globalSwitch(mode) {
+  const note = document.getElementById('global-note');
+  let token = localStorage.getItem('zmm_gh_token');
+  if (!token) {
+    token = prompt('One-time setup: paste a GitHub fine-grained token with Contents read/write on ZaquiMessenger-Mobile only. It stays on this device.');
+    if (!token) { note.textContent = 'No token, no global switch. Local buttons above still work.'; return; }
+    localStorage.setItem('zmm_gh_token', token.trim());
+  }
+  note.textContent = 'Switching everyone to ' + mode + '…';
+  try {
+    const api = 'https://api.github.com/repos/zacariasprogrammer/ZaquiMessenger-Mobile/contents/config.json';
+    const head = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+    const cur = await (await fetch(api, { headers: head })).json();
+    const body = { message: 'Dashboard global switch: ' + mode,
+      content: btoa(JSON.stringify({ server: mode })), sha: cur.sha };
+    const r = await fetch(api, { method: 'PUT', headers: head, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('GitHub said ' + r.status);
+    note.textContent = 'Done. Everyone switches to ' + mode + ' within about a minute (GitHub Pages refresh).';
+  } catch (e) {
+    note.textContent = 'Failed: ' + e.message + '. Token may be wrong or expired — clear it and retry.';
+    localStorage.removeItem('zmm_gh_token');
+  }
+}
+check(MAIN, 'dot-main', 'status-main'); check(BACKUP, 'dot-backup', 'status-backup'); }, 30000);
 </script>
 </body>
 </html>

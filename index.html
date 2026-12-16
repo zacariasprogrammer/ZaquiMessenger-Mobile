@@ -333,6 +333,16 @@ let SERVER = _mode === 'backup' ? SERVER_BACKUP
 const wsUrl = () => SERVER.replace(/^http/, 'ws') + '/ws';
 // Probe the main address; fall back to the backup only if it does not answer.
 (async () => {
+  // Global switch from the dashboard (config.json on GitHub Pages).
+  // Local dashboard choice on this device wins over the global one.
+  if (!_mode) {
+    try {
+      const r = await fetch('https://zacariasprogrammer.github.io/ZaquiMessenger-Mobile/config.json?t=' + Date.now());
+      const cfg = await r.json();
+      if (cfg.server === 'backup') { SERVER = SERVER_BACKUP; return; }
+      if (cfg.server === 'main') { SERVER = SERVER_MAIN; return; }
+    } catch (e) { /* config unreachable: fall through to auto probe */ }
+  }
   if (SERVER !== SERVER_MAIN) return;
   try {
     const ctl = new AbortController();
