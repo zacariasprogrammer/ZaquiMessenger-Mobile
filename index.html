@@ -319,9 +319,9 @@
 // ZaquiMessenger Mobile — one UI for iOS, Android, and web.
 // Same account everywhere: log in on any device, messages sync through the server.
 // Works from anywhere: EthioDeploy /app, GitHub Pages, or bundled in the app.
-const SERVER = location.hostname.endsWith('ethiodeploy.app')
+const SERVER = location.hostname.endsWith('ethiodeploy.app') || location.hostname.endsWith('ethiodeploy.xyz')
   ? location.origin
-  : 'https://zaquimessengermobile-server.ethiodeploy.app';
+  : 'https://zaquimessengermobile-server.ethiodeploy.xyz';
 const WS_URL = SERVER.replace(/^http/, 'ws') + '/ws';
 
 /* ---------------- Languages (English / Español) ---------------- */
