@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZaquiMessenger Dashboard</title>
+<link rel="icon" href="logo.svg">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:#0a0a18; color:#fff;
+         min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .card { width:100%; max-width:440px; background:#12122a; border:1px solid #26265a;
+          border-radius:20px; padding:28px 24px; box-shadow:0 0 40px rgba(0,180,255,.15); }
+  h1 { margin:0 0 4px; font-size:26px; }
+  h1 .z { color:#00cfff; text-shadow:2px 0 #ff2a4d, -2px 0 #00cfff; }
+  .sub { color:#9a9ac4; margin:0 0 24px; font-size:15px; }
+  .row { display:flex; align-items:center; gap:12px; background:#0d0d22; border:1px solid #26265a;
+         border-radius:14px; padding:16px; margin-bottom:12px; }
+  .dot { width:14px; height:14px; border-radius:50%; background:#666; flex:none; }
+  .dot.up { background:#2ee66b; box-shadow:0 0 10px #2ee66b; }
+  .dot.down { background:#ff2a4d; box-shadow:0 0 10px #ff2a4d; }
+  .name { font-weight:700; font-size:17px; }
+  .addr { color:#9a9ac4; font-size:13px; word-break:break-all; }
+  .status { margin-left:auto; font-weight:700; font-size:14px; }
+  button { width:100%; border:0; border-radius:14px; padding:18px; font-size:18px; font-weight:800;
+           cursor:pointer; margin-top:8px; }
+  .backup { background:linear-gradient(90deg,#00cfff,#0077ff); color:#fff; }
+  .main { background:#1c1c40; color:#fff; border:1px solid #3a3a7a; }
+  .note { color:#9a9ac4; font-size:13px; text-align:center; margin:16px 0 0; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1><span class="z">Z</span>aquiMessenger Dashboard</h1>
+  <p class="sub">Server control. Main domain first, backup only when main is down.</p>
+
+  <div class="row">
+    <div class="dot" id="dot-main"></div>
+    <div>
+      <div class="name">Main domain</div>
+      <div class="addr">zaquimessengermobile-server.ethiodeploy.app</div>
+    </div>
+    <div class="status" id="status-main">Checking…</div>
+  </div>
+
+  <div class="row">
+    <div class="dot" id="dot-backup"></div>
+    <div>
+      <div class="name">Backup domain</div>
+      <div class="addr">zaquimessengermobile-server.ethiodeploy.xyz</div>
+    </div>
+    <div class="status" id="status-backup">Checking…</div>
+  </div>
+
+  <button class="backup" onclick="openApp('backup')">Use backup domain</button>
+  <button class="main" onclick="openApp('main')">Use main domain</button>
+
+  <p class="note">Your choice is saved on this device. The app also falls back to backup by itself if main does not answer.</p>
+</div>
+<script>
+const MAIN = 'https://zaquimessengermobile-server.ethiodeploy.app';
+const BACKUP = 'https://zaquimessengermobile-server.ethiodeploy.xyz';
+async function check(url, dotId, statusId) {
+  const dot = document.getElementById(dotId), st = document.getElementById(statusId);
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(url + '/', { signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) throw new Error();
+    dot.className = 'dot up'; st.textContent = 'Online'; st.style.color = '#2ee66b';
+  } catch (e) {
+    dot.className = 'dot down'; st.textContent = 'Down'; st.style.color = '#ff2a4d';
+  }
+}
+function openApp(mode) {
+  localStorage.setItem('zmm_server_mode', mode);
+  location.href = './?server=' + mode;
+}
+check(MAIN, 'dot-main', 'status-main');
+check(BACKUP, 'dot-backup', 'status-backup');
+setInterval(() => { check(MAIN, 'dot-main', 'status-main'); check(BACKUP, 'dot-backup', 'status-backup'); }, 30000);
+</script>
+</body>
+</html>

@@ -322,9 +322,14 @@
 // Main address is .app; .xyz is only a backup if .app is unreachable.
 const SERVER_MAIN = 'https://zaquimessengermobile-server.ethiodeploy.app';
 const SERVER_BACKUP = 'https://zaquimessengermobile-server.ethiodeploy.xyz';
-let SERVER = (location.hostname.endsWith('ethiodeploy.app') || location.hostname.endsWith('ethiodeploy.xyz'))
-  ? location.origin
-  : SERVER_MAIN;
+// Dashboard override: ?server=backup or ?server=main (saved for next time).
+const _mode = new URLSearchParams(location.search).get('server') || localStorage.getItem('zmm_server_mode');
+if (_mode === 'backup' || _mode === 'main') localStorage.setItem('zmm_server_mode', _mode);
+let SERVER = _mode === 'backup' ? SERVER_BACKUP
+  : _mode === 'main' ? SERVER_MAIN
+  : (location.hostname.endsWith('ethiodeploy.app') || location.hostname.endsWith('ethiodeploy.xyz'))
+    ? location.origin
+    : SERVER_MAIN;
 const wsUrl = () => SERVER.replace(/^http/, 'ws') + '/ws';
 // Probe the main address; fall back to the backup only if it does not answer.
 (async () => {
