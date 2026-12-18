@@ -12,6 +12,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Generate launcher icons
+        run: |
+          pip3 install --quiet --break-system-packages pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          sizes = {
+              'mipmap-mdpi': 48, 'mipmap-hdpi': 72, 'mipmap-xhdpi': 96,
+              'mipmap-xxhdpi': 144, 'mipmap-xxxhdpi': 192,
+          }
+          def draw_z(d, s, dx, dy, color, w):
+              x0, y0, x1, y1 = s*0.28+dx, s*0.24+dy, s*0.72+dx, s*0.76+dy
+              d.line([(x0, y0), (x1, y0)], fill=color, width=w)
+              d.line([(x1, y0), (x0, y1)], fill=color, width=w)
+              d.line([(x0, y1), (x1, y1)], fill=color, width=w)
+          for folder, s in sizes.items():
+              img = Image.new('RGB', (s, s), (10, 10, 20))
+              d = ImageDraw.Draw(img)
+              w = max(4, int(s * 0.11))
+              off = max(2, int(s * 0.035))
+              draw_z(d, s, -off, 0, (255, 45, 85), w)
+              draw_z(d, s, off, 0, (0, 229, 255), w)
+              draw_z(d, s, 0, 0, (255, 255, 255), w)
+              path = os.path.join('android/app/src/main/res', folder)
+              os.makedirs(path, exist_ok=True)
+              img.save(os.path.join(path, 'ic_launcher.png'))
+              img.save(os.path.join(path, 'ic_launcher_round.png'))
+          print('icons generated')
+          PY
       - name: Build debug APK
         working-directory: android
         run: |
