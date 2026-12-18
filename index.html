@@ -1345,7 +1345,12 @@ document.getElementById('video-btn').after(_dashBtn);
         audio.src = 'data:' + d.mime + ';base64,' + d.dataBase64;
         div.textContent = '';
         div.appendChild(audio);
-      }).catch(function (e) { div.textContent = '🎤 Voice message (could not load: ' + e.message + ')'; div.dataset.voiceDone = ''; });
+      }).catch(function (e) {
+        api('/api/voice/diag').then(function (d) {
+          div.textContent = '🎤 Voice ' + voiceId + ' missing (rows:' + d.voiceRows + ' max:' + d.maxId + ' me:' + d.me + ')';
+        }).catch(function () { div.textContent = '🎤 Voice message (could not load: ' + e.message + ')'; });
+        div.dataset.voiceDone = '';
+      });
     });
   }
   new MutationObserver(upgradeVoiceBubbles).observe(document.body, { childList: true, subtree: true });
