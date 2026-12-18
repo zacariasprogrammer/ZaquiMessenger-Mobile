@@ -77,6 +77,11 @@
   }
   .header .title { font-size: 21px; font-weight: 900; text-shadow: 2px 0 var(--red), -2px 0 var(--blue); }
   .header .spacer { flex: 1; }
+  @media (max-width: 640px) {
+    .header { gap: 6px; padding: 10px 8px; }
+    .header .title { font-size: 17px; }
+    .icon-btn { min-width: 46px; height: 46px; padding: 0 8px; font-size: 19px; border-radius: 13px; }
+  }
   .icon-btn {
     min-width: 54px; height: 54px; padding: 0 14px; border-radius: 16px; border: 2px solid var(--border);
     background: var(--panel2); color: var(--text); font-size: 22px; cursor: pointer;
