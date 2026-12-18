@@ -1319,7 +1319,7 @@ document.getElementById('video-btn').after(_dashBtn);
   // Turn "[voice]<id>" bubbles into real audio players.
   function upgradeVoiceBubbles() {
     document.querySelectorAll('#messages .msg').forEach(function (div) {
-      var m = /^\[voice\](\d+)$/.exec((div.textContent || '').trim());
+      var m = /^\[voice\](\d+)/.exec((div.textContent || '').trim());
       if (!m || div.dataset.voiceDone) return;
       div.dataset.voiceDone = '1';
       var voiceId = m[1];
