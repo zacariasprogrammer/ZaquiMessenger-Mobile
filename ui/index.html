@@ -287,11 +287,24 @@
     <div id="messages"></div>
     <div id="typing"></div>
     <div class="composer">
+      <button id="sticker-btn" class="icon-btn" title="Stickers">😀</button>
       <textarea id="composer-input" rows="1"></textarea>
       <button id="send-btn"></button>
     </div>
   </div>
 
+  <div id="sticker-panel" style="display:none;position:fixed;bottom:90px;left:12px;right:12px;max-width:480px;margin:auto;background:var(--card,#12122a);border:1px solid #3a3a7a;border-radius:18px;padding:16px;z-index:60;text-align:center"></div>
+  <div id="dash-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:70;align-items:center;justify-content:center;padding:20px">
+    <div style="background:#12122a;border:1px solid #3a3a7a;border-radius:20px;padding:24px;max-width:420px;width:100%;color:#fff">
+      <h2 style="margin:0 0 6px">Server dashboard</h2>
+      <p style="color:#9a9ac4;margin:0 0 16px">Main first, backup only when main is down. No surveillance, ever.</p>
+      <div id="dash-status" style="margin-bottom:16px">Checking…</div>
+      <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('backup')">Use backup domain</button>
+      <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('main')">Use main domain</button>
+      <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('auto')">Auto</button>
+      <button class="primary-btn" style="width:100%;margin:6px 0" onclick="document.getElementById('dash-modal').style.display='none'">Close</button>
+    </div>
+  </div>
   <!-- Call overlay -->
   <div id="call-overlay">
     <video id="remote-video-bg" autoplay playsinline muted></video>
@@ -346,7 +359,7 @@ const wsUrl = () => SERVER.replace(/^http/, 'ws') + '/ws';
   if (SERVER !== SERVER_MAIN) return;
   try {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 4000);
+    const t = setTimeout(() => ctl.abort(), 1500);
     const r = await fetch(SERVER_MAIN + '/', { signal: ctl.signal });
     clearTimeout(t);
     if (!r.ok) throw new Error('main not ok');
@@ -764,7 +777,12 @@ function appendMessage(m, scroll = true) {
   const mine = m.sender_id === me.id || m.from === me.id;
   const div = document.createElement('div');
   div.className = 'msg ' + (mine ? 'mine' : 'theirs');
-  div.innerHTML = esc(m.body) + `<span class="time">${fmtTime(m.created_at || m.createdAt)}</span>`;
+  const _b = m.body || '';
+  if (_b.startsWith('[sticker]')) div.innerHTML = `<span style="font-size:64px;line-height:1.1">${esc(_b.slice(9))}</span>`;
+  else if (_b.startsWith('[react]')) { div.style.background='transparent'; div.style.boxShadow='none'; div.innerHTML = `<span style="font-size:28px">${esc(_b.slice(7))}</span>`; }
+  else div.innerHTML = esc(_b) + `<span class="time">${fmtTime(m.created_at || m.createdAt)}</span>`;
+  div.title = 'Double-tap to react';
+  div.addEventListener('dblclick', () => { if (currentChat) wsSend({ type:'message', to: currentChat.id, body:'[react]❤️' }); });
   const box = $('messages');
   box.appendChild(div);
   if (scroll) box.scrollTop = box.scrollHeight;
@@ -1184,6 +1202,38 @@ if (token && me) {
 } else {
   showScreen('auth-screen');
 }
+
+/* ---- ZMM 2.0: stickers, reactions, in-app dashboard, avatar ---- */
+const STICKERS = ['😀','😂','❤️','🔥','🎮','🎵','🐶','🤖','⚡','🌸','👑','💀','🫡','🎉','🍕','🚀'];
+const _panel = document.getElementById('sticker-panel');
+_panel.innerHTML = STICKERS.map(e => `<button style="font-size:40px;background:none;border:0;cursor:pointer;padding:6px" data-sticker="${e}">${e}</button>`).join('');
+_panel.addEventListener('click', (e) => {
+  const st = e.target.dataset && e.target.dataset.sticker;
+  if (st && currentChat) wsSend({ type:'message', to: currentChat.id, body:'[sticker]' + st });
+  _panel.style.display = 'none';
+});
+document.getElementById('sticker-btn').addEventListener('click', () => {
+  _panel.style.display = _panel.style.display === 'none' ? 'block' : 'none';
+});
+function dashPick(mode) {
+  if (mode === 'auto') localStorage.removeItem('zmm_server_mode');
+  else localStorage.setItem('zmm_server_mode', mode);
+  location.reload();
+}
+async function dashCheck() {
+  const el = document.getElementById('dash-status');
+  const probe = async (url) => { try { const c = new AbortController(); setTimeout(() => c.abort(), 5000);
+    const r = await fetch(url + '/', { signal: c.signal }); return r.ok; } catch (e) { return false; } };
+  const [main, backup] = await Promise.all([probe(SERVER_MAIN), probe(SERVER_BACKUP)]);
+  el.innerHTML = `Main .app: <b style="color:${main ? '#2ee66b' : '#ff2a4d'}">${main ? 'Online' : 'Down'}</b><br>` +
+                 `Backup .xyz: <b style="color:${backup ? '#2ee66b' : '#ff2a4d'}">${backup ? 'Online' : 'Down'}</b>`;
+}
+const _dashBtn = document.createElement('button');
+_dashBtn.className = 'icon-btn'; _dashBtn.textContent = '🛠️'; _dashBtn.title = 'Server dashboard';
+_dashBtn.addEventListener('click', () => {
+  document.getElementById('dash-modal').style.display = 'flex'; dashCheck();
+});
+document.getElementById('video-btn').after(_dashBtn);
 </script>
 </body>
 </html>
