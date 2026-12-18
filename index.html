@@ -307,6 +307,7 @@
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('backup')">Use backup domain</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('main')">Use main domain</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('auto')">Auto</button>
+      <button class="primary-btn" style="width:100%;margin:6px 0;background:#ff2a4d" onclick="wipeAllMessages()">🗑️ Wipe ALL messages (owner)</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="document.getElementById('dash-modal').style.display='none'">Close</button>
     </div>
   </div>
@@ -1229,6 +1230,15 @@ function dashPick(mode) {
   if (mode === 'auto') localStorage.removeItem('zmm_server_mode');
   else localStorage.setItem('zmm_server_mode', mode);
   location.reload();
+}
+async function wipeAllMessages() {
+  const typed = prompt('Delete ALL messages for ALL users? No undo. Type WIPE to confirm.');
+  if (typed !== 'WIPE') return;
+  try {
+    const d = await api('/api/admin/wipe-messages', { method: 'POST', body: JSON.stringify({ confirm: 'WIPE' }) });
+    alert('Done. Deleted ' + d.messagesDeleted + ' messages and ' + d.voiceDeleted + ' voice notes.');
+    location.reload();
+  } catch (e) { alert(e.message); }
 }
 async function dashCheck() {
   const el = document.getElementById('dash-status');
