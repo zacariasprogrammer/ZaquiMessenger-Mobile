@@ -307,7 +307,7 @@
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('backup')">Use backup domain</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('main')">Use main domain</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('auto')">Auto</button>
-      <button class="primary-btn" style="width:100%;margin:6px 0;background:#ff2a4d" onclick="wipeAllMessages()">🗑️ Wipe ALL messages (owner)</button>
+      <button id="wipe-btn" class="primary-btn" style="width:100%;margin:6px 0;background:#ff2a4d;display:none" onclick="wipeAllMessages()">🗑️ Wipe ALL messages (owner)</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="document.getElementById('dash-modal').style.display='none'">Close</button>
     </div>
   </div>
@@ -1252,6 +1252,9 @@ const _dashBtn = document.createElement('button');
 _dashBtn.className = 'icon-btn'; _dashBtn.textContent = '🛠️'; _dashBtn.title = 'Server dashboard';
 _dashBtn.addEventListener('click', () => {
   document.getElementById('dash-modal').style.display = 'flex'; dashCheck();
+  const owners = ['zaquitothebest', 'zaquitest'];
+  document.getElementById('wipe-btn').style.display =
+    (typeof me !== 'undefined' && me && owners.includes(String(me.username).toLowerCase())) ? 'block' : 'none';
 });
 document.getElementById('video-btn').after(_dashBtn);
 </script>
