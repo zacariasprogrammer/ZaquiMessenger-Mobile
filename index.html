@@ -787,7 +787,8 @@ function appendMessage(m, scroll = true) {
   const div = document.createElement('div');
   div.className = 'msg ' + (mine ? 'mine' : 'theirs');
   const _b = m.body || '';
-  if (_b.startsWith('[sticker]')) div.innerHTML = `<span style="font-size:64px;line-height:1.1">${esc(_b.slice(9))}</span>`;
+  if (_b.startsWith('[voice]')) div.innerHTML = esc(_b);
+  else if (_b.startsWith('[sticker]')) div.innerHTML = `<span style="font-size:64px;line-height:1.1">${esc(_b.slice(9))}</span>`;
   else if (_b.startsWith('[react]')) { div.style.background='transparent'; div.style.boxShadow='none'; div.innerHTML = `<span style="font-size:28px">${esc(_b.slice(7))}</span>`; }
   else div.innerHTML = esc(_b) + `<span class="time">${fmtTime(m.created_at || m.createdAt)}</span>`;
   div.title = 'Double-tap to react';
