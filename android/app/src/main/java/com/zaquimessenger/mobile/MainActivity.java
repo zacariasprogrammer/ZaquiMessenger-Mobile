@@ -118,18 +118,31 @@ public class MainActivity extends Activity {
         root.addView(webView);
         setContentView(root);
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.addJavascriptInterface(new Object() {
+        // Bridge must exist even when Android recreates the activity,
+        // otherwise login/logout can no longer start or stop RingService.
+        webView.addJavascriptInterface(new Object() {
             @android.webkit.JavascriptInterface
             public void setToken(String token) {
                 getSharedPreferences("zmm", MODE_PRIVATE).edit().putString("token", token).apply();
                 Intent svc = new Intent(MainActivity.this, RingService.class);
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
             }
+            @android.webkit.JavascriptInterface
+            public void setMe(int userId) {
+                getSharedPreferences("zmm", MODE_PRIVATE).edit().putInt("userId", userId).apply();
+            }
+            @android.webkit.JavascriptInterface
+            public void clearToken() {
+                getSharedPreferences("zmm", MODE_PRIVATE).edit()
+                        .remove("token").remove("userId").apply();
+                stopService(new Intent(MainActivity.this, RingService.class));
+            }
         }, "ZMMNative");
-        webView.loadUrl(APP_URL);
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+        } else {
+            webView.loadUrl(APP_URL);
         }
     }
 

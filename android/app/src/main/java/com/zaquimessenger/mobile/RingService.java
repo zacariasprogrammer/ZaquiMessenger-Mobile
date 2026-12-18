@@ -34,6 +34,7 @@ public class RingService extends Service {
     private WebSocket ws;
     private int serverIdx = 0;
     private volatile boolean running = false;
+    private volatile boolean reconnectScheduled = false;
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
@@ -50,6 +51,7 @@ public class RingService extends Service {
             NotificationChannel calls = new NotificationChannel("zmm_calls", "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
             calls.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), null);
             nm.createNotificationChannel(calls);
+            nm.createNotificationChannel(new NotificationChannel("zmm_messages", "Messages", NotificationManager.IMPORTANCE_DEFAULT));
         }
         return new NotificationCompat.Builder(this, "zmm_service")
             .setContentTitle("ZaquiMessenger")
@@ -77,7 +79,11 @@ public class RingService extends Service {
                             ring(msg.optString("fromUsername", "Someone"), data.optBoolean("video"));
                         }
                     } else if ("message".equals(type)) {
-                        notifyMessage(msg.optString("fromUsername", "ZaquiMessenger"), msg.optString("body", ""));
+                        int myId = getSharedPreferences("zmm", MODE_PRIVATE).getInt("userId", -1);
+                        // Server echoes our own sent messages to our other devices; don't notify for those.
+                        if (msg.optInt("from", -2) != myId) {
+                            notifyMessage(msg.optString("fromUsername", "ZaquiMessenger"), msg.optString("body", ""));
+                        }
                     }
                 } catch (Exception ignored) {}
             }
@@ -87,9 +93,13 @@ public class RingService extends Service {
     }
 
     private void retry() {
-        if (!running) return;
+        if (!running || reconnectScheduled) return;
+        reconnectScheduled = true;
         serverIdx++;
-        new android.os.Handler(getMainLooper()).postDelayed(this::connect, 5000);
+        new android.os.Handler(getMainLooper()).postDelayed(() -> {
+            reconnectScheduled = false;
+            if (running) connect();
+        }, 5000);
     }
 
     private void ring(String who, boolean video) {
@@ -120,7 +130,7 @@ public class RingService extends Service {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 3, open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification n = new NotificationCompat.Builder(this, "zmm_calls")
+        Notification n = new NotificationCompat.Builder(this, "zmm_messages")
             .setContentTitle(who).setContentText(body)
             .setSmallIcon(android.R.drawable.sym_action_chat)
             .setContentIntent(pi).setAutoCancel(true).build();
