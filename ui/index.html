@@ -1235,5 +1235,158 @@ _dashBtn.addEventListener('click', () => {
 });
 document.getElementById('video-btn').after(_dashBtn);
 </script>
+<!-- ZMM 2.0 phase two UI: paste right before </body>, after the main script.
+     Voice messages (tap mic, tap again to send, 60s cap) + profile pics
+     (tap 🖼️ in the home header). No invite gate. Ever. -->
+<script>
+(function () {
+  'use strict';
+  var avatarCache = {};
+
+  function loadAvatar(userId, el) {
+    if (!userId || !el) return;
+    if (avatarCache[userId]) { paint(el, avatarCache[userId]); return; }
+    api('/api/avatar/' + userId).then(function (d) {
+      avatarCache[userId] = d.dataUrl;
+      paint(el, d.dataUrl);
+    }).catch(function () { /* no pic yet, letter stays */ });
+  }
+  function paint(el, dataUrl) {
+    var dot = el.querySelector('.dot');
+    el.textContent = '';
+    el.style.backgroundImage = 'url(' + dataUrl + ')';
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+    if (dot) el.appendChild(dot);
+  }
+
+  // Profile pics in the contacts list + chat header, refreshed as they render.
+  function refreshAvatars() {
+    document.querySelectorAll('#contacts-list .contact[data-open]').forEach(function (row) {
+      var av = row.querySelector('.avatar');
+      if (av && !av.dataset.picDone) { av.dataset.picDone = '1'; loadAvatar(Number(row.dataset.open), av); }
+    });
+    var head = document.getElementById('chat-avatar');
+    if (head && typeof currentChat !== 'undefined' && currentChat) {
+      var key = String(currentChat.id);
+      if (head.dataset.picFor !== key) {
+        head.dataset.picFor = key;
+        head.style.backgroundImage = '';
+        head.textContent = (currentChat.username || '?').charAt(0).toUpperCase();
+        loadAvatar(currentChat.id, head);
+      }
+    }
+  }
+  new MutationObserver(refreshAvatars).observe(document.body, { childList: true, subtree: true });
+
+  // 🖼️ button: pick a picture, shrink to 128px, upload. Syncs everywhere.
+  var picBtn = document.createElement('button');
+  picBtn.className = 'icon-btn';
+  picBtn.textContent = '🖼️';
+  picBtn.title = 'Profile pic / Foto de perfil';
+  var fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'image/*';
+  fileInput.style.display = 'none';
+  document.body.appendChild(fileInput);
+  picBtn.addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    var img = new Image();
+    img.onload = function () {
+      var size = 128;
+      var canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      var ctx = canvas.getContext('2d');
+      var side = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      api('/api/avatar', { method: 'POST', body: JSON.stringify({ dataUrl: dataUrl }) })
+        .then(function () {
+          if (typeof me !== 'undefined' && me) avatarCache[me.id] = dataUrl;
+          toast('Profile pic saved 🖼️');
+        })
+        .catch(function (e) { toast(e.message); });
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+    fileInput.value = '';
+  });
+  var logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) logoutBtn.before(picBtn);
+
+  // Turn "[voice]<id>" bubbles into real audio players.
+  function upgradeVoiceBubbles() {
+    document.querySelectorAll('#messages .msg').forEach(function (div) {
+      var m = /^\[voice\](\d+)$/.exec((div.textContent || '').trim());
+      if (!m || div.dataset.voiceDone) return;
+      div.dataset.voiceDone = '1';
+      var voiceId = m[1];
+      div.textContent = '🎤 Voice message…';
+      api('/api/voice/' + voiceId).then(function (d) {
+        var audio = document.createElement('audio');
+        audio.controls = true;
+        audio.preload = 'metadata';
+        audio.style.maxWidth = '240px';
+        audio.src = 'data:' + d.mime + ';base64,' + d.dataBase64;
+        div.textContent = '';
+        div.appendChild(audio);
+      }).catch(function () { div.textContent = '🎤 Voice message (could not load)'; });
+    });
+  }
+  new MutationObserver(upgradeVoiceBubbles).observe(document.body, { childList: true, subtree: true });
+
+  // 🎤 button: tap to record, tap again to send. 60 second cap.
+  var micBtn = document.createElement('button');
+  micBtn.className = 'icon-btn';
+  micBtn.textContent = '🎤';
+  micBtn.title = 'Voice message / Mensaje de voz';
+  var recorder = null, chunks = [], startedAt = 0, stopTimer = null;
+  micBtn.addEventListener('click', function () {
+    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+    if (typeof currentChat === 'undefined' || !currentChat) { toast('Pick a contact first'); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Voice messages are not supported here'); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      chunks = [];
+      recorder = new MediaRecorder(stream);
+      startedAt = Date.now();
+      recorder.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = function () {
+        clearTimeout(stopTimer);
+        micBtn.textContent = '🎤';
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        var blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size < 500) { toast('Too short, try again'); return; }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var dataBase64 = String(reader.result).split(',')[1] || '';
+          api('/api/voice', {
+            method: 'POST',
+            body: JSON.stringify({
+              to: currentChat.id,
+              mime: blob.type,
+              dataBase64: dataBase64,
+              durationMs: Date.now() - startedAt,
+            }),
+          }).then(function (d) {
+            wsSend({ type: 'message', to: currentChat.id, body: '[voice]' + d.voiceId });
+          }).catch(function (e) { toast(e.message); });
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start();
+      micBtn.textContent = '⏹️';
+      toast('Recording… tap ⏹️ to send');
+      stopTimer = setTimeout(function () {
+        if (recorder && recorder.state === 'recording') recorder.stop();
+      }, 60000);
+    }).catch(function () { toast('Microphone blocked. Allow it and try again.'); });
+  });
+  var sendBtn = document.getElementById('send-btn');
+  if (sendBtn) sendBtn.before(micBtn);
+})();
+</script>
+
 </body>
 </html>
