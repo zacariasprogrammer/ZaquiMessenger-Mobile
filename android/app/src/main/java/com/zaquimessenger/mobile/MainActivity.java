@@ -121,7 +121,15 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(APP_URL);
+            webView.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void setToken(String token) {
+                getSharedPreferences("zmm", MODE_PRIVATE).edit().putString("token", token).apply();
+                Intent svc = new Intent(MainActivity.this, RingService.class);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc); else startService(svc);
+            }
+        }, "ZMMNative");
+        webView.loadUrl(APP_URL);
         }
     }
 

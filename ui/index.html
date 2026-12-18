@@ -450,6 +450,7 @@ const initial = (name) => esc((name || '?').trim().charAt(0).toUpperCase() || '?
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 let token = localStorage.getItem('zmm_token') || null;
+if (token && window.ZMMNative) ZMMNative.setToken(token);
 let me = JSON.parse(localStorage.getItem('zmm_user') || 'null');
 let contacts = [];
 let requests = [];
@@ -584,6 +585,7 @@ async function doAuth() {
     token = data.token;
     me = data.user;
     localStorage.setItem('zmm_token', token);
+    if (window.ZMMNative) ZMMNative.setToken(token);
     localStorage.setItem('zmm_user', JSON.stringify(me));
     enterApp();
   } catch (err) {
