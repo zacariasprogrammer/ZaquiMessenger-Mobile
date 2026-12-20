@@ -89,7 +89,7 @@
     var s = { theme: 'glitch', read_receipts: true, show_online: true };
     try { s = await api('/api/v3/settings'); } catch (e) {}
     var themes = ['glitch', 'neon-blue', 'neon-red', 'matrix', 'sunset', 'mono'];
-    var card = showCard('<h3>⚙️ ZMM 3.0 settings</h3>' +
+    var card = showCard('<h3>⚙️ ZMM 3.0 settings <span style="font-size:12px;opacity:.65">v3.0.0</span></h3>' +
       '<div class="z3-row"><span>🎨 Theme</span><select id="z3-theme" class="field" style="width:auto">' +
       themes.map(function (x) { return '<option' + (x === s.theme ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
       '<div class="z3-row"><span>✓✓ Read receipts</span><input type="checkbox" id="z3-rr"' + (s.read_receipts ? ' checked' : '') + '></div>' +
