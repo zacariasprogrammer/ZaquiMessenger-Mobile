@@ -1,0 +1,590 @@
+<!-- ZMM 3.0 UI: groups, ZAI, polls, video messages, themes, folders,
+     scheduled/disappearing, edit/delete/pin/reply, GIFs, location,
+     smart replies, translate, voice speed. Paste before </body>. -->
+<style>
+  body[data-zmm-theme="neon-blue"]{--bg:#02081c;--panel:#061233;--panel2:#0a1e52;--blue:#00e5ff;--blue2:#2979ff;--red:#00e5ff;--border:#123a7a}
+  body[data-zmm-theme="neon-red"]{--bg:#180208;--panel:#2a0612;--panel2:#3d0a1c;--blue:#ff2a4d;--blue2:#ff6a00;--red:#ff1744;--border:#5c1226}
+  body[data-zmm-theme="matrix"]{--bg:#010a02;--panel:#04150a;--panel2:#07240f;--blue:#2aff7a;--blue2:#00c853;--red:#2aff7a;--border:#0d3d1e;--muted:#8fd6a8}
+  body[data-zmm-theme="sunset"]{--bg:#170a24;--panel:#2a1238;--panel2:#3a1a4d;--blue:#ffb300;--blue2:#ff4081;--red:#ff4081;--border:#4d2666}
+  body[data-zmm-theme="mono"]{--bg:#0c0c0c;--panel:#181818;--panel2:#242424;--blue:#ffffff;--blue2:#9e9e9e;--red:#ffffff;--border:#333;--muted:#bdbdbd}
+  .z3-bar{display:flex;gap:6px;padding:8px 12px;flex-wrap:wrap}
+  .z3-chip{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:700}
+  .z3-chip.on{background:var(--blue2);color:#fff}
+  .z3-panel{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:80;display:none;align-items:center;justify-content:center;padding:16px}
+  .z3-card{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:18px;max-width:480px;width:100%;max-height:86vh;overflow:auto;color:var(--text)}
+  .z3-card h3{margin:0 0 12px}
+  .z3-card .field{width:100%;margin:6px 0;box-sizing:border-box}
+  .z3-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+  .z3-gifs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .z3-gifs img{width:100%;height:90px;object-fit:cover;border-radius:10px;cursor:pointer}
+  .z3-smart{display:flex;gap:6px;padding:4px 12px;flex-wrap:wrap}
+  .z3-quote{border-left:3px solid var(--blue);padding:2px 8px;opacity:.85;font-size:13px;margin-bottom:4px}
+  .z3-pinbar{background:var(--panel2);border-bottom:1px solid var(--border);padding:6px 12px;font-size:13px;display:none}
+  .z3-round{width:180px;height:180px;object-fit:cover;border-radius:50%;display:block}
+  .z3-poll button{display:block;width:100%;text-align:left;margin:5px 0;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px;cursor:pointer}
+  .z3-poll button.mine{border-color:var(--blue)}
+  .msg .z3-act{cursor:pointer;opacity:.65;margin-left:6px;font-size:12px}
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__zmm3) return; window.__zmm3 = true;
+  var folderFilter = 'All';
+  var folders = {}; // contactId -> folder
+  var currentGroup = null; // {id,name} when group chat open
+  var zaiOpen = false;
+  var groupTimer = null;
+  var replyQuote = null;
+
+  function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
+  function loggedIn() { return typeof token !== 'undefined' && token && typeof me !== 'undefined' && me; }
+
+  /* ---------- top bar: ZAI, Groups, folders, settings ---------- */
+  var home = document.getElementById('home-screen');
+  var contactsList = document.getElementById('contacts-list');
+  var bar = el('<div class="z3-bar">' +
+    '<button class="z3-chip" id="z3-zai">🤖 ZAI</button>' +
+    '<button class="z3-chip" id="z3-groups">👥 Groups</button>' +
+    '<button class="z3-chip" id="z3-newgroup">➕ Group</button>' +
+    '<button class="z3-chip" id="z3-settings">⚙️ 3.0</button>' +
+    '<span id="z3-folders"></span></div>');
+  contactsList.before(bar);
+
+  function renderFolderChips() {
+    var names = ['All'].concat([...new Set(Object.values(folders))]);
+    document.getElementById('z3-folders').innerHTML = names.map(function (n) {
+      return '<button class="z3-chip' + (n === folderFilter ? ' on' : '') + '" data-folder="' + esc(n) + '">' + esc(n) + '</button>';
+    }).join(' ');
+    document.querySelectorAll('[data-folder]').forEach(function (b) {
+      b.onclick = function () { folderFilter = b.dataset.folder; renderFolderChips(); applyFolderFilter(); };
+    });
+  }
+  function applyFolderFilter() {
+    document.querySelectorAll('#contacts-list .contact[data-open]').forEach(function (row) {
+      var f = folders[row.dataset.open] || 'All';
+      row.style.display = (folderFilter === 'All' || f === folderFilter) ? '' : 'none';
+    });
+  }
+  async function loadFolders() {
+    try {
+      var d = await api('/api/v3/folders');
+      folders = {}; d.folders.forEach(function (r) { folders[r.contact_id] = r.folder; });
+      renderFolderChips(); applyFolderFilter();
+    } catch (e) { /* 3.0 server not up yet */ }
+  }
+
+  /* ---------- generic modal ---------- */
+  var modal = el('<div class="z3-panel"><div class="z3-card" id="z3-card"></div></div>');
+  document.body.appendChild(modal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
+  function showCard(html) {
+    document.getElementById('z3-card').innerHTML = html;
+    modal.style.display = 'flex';
+    return document.getElementById('z3-card');
+  }
+  function hideCard() { modal.style.display = 'none'; }
+
+  /* ---------- settings: theme, receipts, online ---------- */
+  document.getElementById('z3-settings').onclick = async function () {
+    var s = { theme: 'glitch', read_receipts: true, show_online: true };
+    try { s = await api('/api/v3/settings'); } catch (e) {}
+    var themes = ['glitch', 'neon-blue', 'neon-red', 'matrix', 'sunset', 'mono'];
+    var card = showCard('<h3>⚙️ ZMM 3.0 settings</h3>' +
+      '<div class="z3-row"><span>🎨 Theme</span><select id="z3-theme" class="field" style="width:auto">' +
+      themes.map(function (x) { return '<option' + (x === s.theme ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
+      '<div class="z3-row"><span>✓✓ Read receipts</span><input type="checkbox" id="z3-rr"' + (s.read_receipts ? ' checked' : '') + '></div>' +
+      '<div class="z3-row"><span>🟢 Show me online</span><input type="checkbox" id="z3-so"' + (s.show_online ? ' checked' : '') + '></div>' +
+      '<button class="btn" id="z3-save" style="width:100%">Save</button>');
+    card.querySelector('#z3-save').onclick = async function () {
+      var theme = card.querySelector('#z3-theme').value;
+      document.body.dataset.zmmTheme = theme;
+      localStorage.setItem('zmm3_theme', theme);
+      try {
+        await api('/api/v3/settings', { method: 'POST', body: JSON.stringify({
+          theme: theme,
+          readReceipts: card.querySelector('#z3-rr').checked,
+          showOnline: card.querySelector('#z3-so').checked,
+        })});
+        toast('Saved 😎');
+      } catch (e) { toast(e.message); }
+      hideCard();
+    };
+  };
+  var savedTheme = localStorage.getItem('zmm3_theme');
+  if (savedTheme) document.body.dataset.zmmTheme = savedTheme;
+
+  /* ---------- presence ping + last seen ---------- */
+  setInterval(function () {
+    if (loggedIn()) api('/api/v3/ping', { method: 'POST', body: '{}' }).catch(function () {});
+  }, 20000);
+
+  /* ---------- chat header extras: pin bar + menu ---------- */
+  var pinBar = el('<div class="z3-pinbar" id="z3-pinbar"></div>');
+  document.getElementById('messages').before(pinBar);
+  var menuBtn = el('<button class="icon-btn" title="Chat options">⋯</button>');
+  document.getElementById('video-btn').after(menuBtn);
+  menuBtn.onclick = function () {
+    if (zaiOpen) return toast('ZAI chat 🤖');
+    if (!currentChat && !currentGroup) return;
+    var card = showCard('<h3>Chat options</h3>' +
+      '<button class="btn" data-a="poll" style="width:100%;margin:4px 0">📊 New poll</button>' +
+      '<button class="btn" data-a="gif" style="width:100%;margin:4px 0">🎞️ GIF</button>' +
+      '<button class="btn" data-a="loc" style="width:100%;margin:4px 0">📍 Share location</button>' +
+      '<button class="btn" data-a="vid" style="width:100%;margin:4px 0">⭕ Video message</button>' +
+      (currentChat ? '<button class="btn" data-a="sched" style="width:100%;margin:4px 0">⏰ Schedule message</button>' +
+      '<button class="btn" data-a="disappear" style="width:100%;margin:4px 0">💨 Disappearing messages</button>' +
+      '<button class="btn" data-a="folder" style="width:100%;margin:4px 0">📁 Move to folder</button>' : '') +
+      (currentGroup ? '<button class="btn" data-a="leave" style="width:100%;margin:4px 0;background:#ff2a4d">🚪 Leave group</button>' : ''));
+    card.querySelectorAll('[data-a]').forEach(function (b) {
+      b.onclick = function () { hideCard(); actions[b.dataset.a](); };
+    });
+  };
+
+  function sendBody(body) {
+    if (currentGroup) {
+      api('/api/v3/groups/' + currentGroup.id + '/messages', { method: 'POST', body: JSON.stringify({ body: body }) })
+        .then(loadGroupMessages).catch(function (e) { toast(e.message); });
+    } else if (currentChat) {
+      wsSend({ type: 'message', to: currentChat.id, body: body });
+    }
+  }
+
+  var actions = {
+    poll: function () {
+      var card = showCard('<h3>📊 New poll</h3>' +
+        '<input class="field" id="z3-pq" placeholder="Question">' +
+        '<input class="field" id="z3-po1" placeholder="Option 1">' +
+        '<input class="field" id="z3-po2" placeholder="Option 2">' +
+        '<input class="field" id="z3-po3" placeholder="Option 3 (optional)">' +
+        '<button class="btn" id="z3-pgo" style="width:100%">Send poll</button>');
+      card.querySelector('#z3-pgo').onclick = async function () {
+        try {
+          var d = await api('/api/v3/polls', { method: 'POST', body: JSON.stringify({
+            question: card.querySelector('#z3-pq').value,
+            options: ['#z3-po1', '#z3-po2', '#z3-po3'].map(function (s) { return card.querySelector(s).value; }),
+          })});
+          hideCard(); sendBody('[poll]' + d.pollId);
+        } catch (e) { toast(e.message); }
+      };
+    },
+    gif: function () {
+      var card = showCard('<h3>🎞️ GIFs</h3><input class="field" id="z3-gq" placeholder="Search GIFs…">' +
+        '<button class="btn" id="z3-ggo" style="width:100%">Search</button><div class="z3-gifs" id="z3-gres" style="margin-top:10px"></div>');
+      async function search() {
+        var q = card.querySelector('#z3-gq').value || 'funny';
+        card.querySelector('#z3-gres').innerHTML = 'Searching…';
+        try {
+          var d = await api('/api/v3/gif?q=' + encodeURIComponent(q));
+          card.querySelector('#z3-gres').innerHTML = d.gifs.length
+            ? d.gifs.map(function (u) { return '<img src="' + esc(u) + '" data-gif="' + esc(u) + '">'; }).join('')
+            : 'No GIFs found 😭';
+          card.querySelectorAll('[data-gif]').forEach(function (img) {
+            img.onclick = function () { hideCard(); sendBody('[gif]' + img.dataset.gif); };
+          });
+        } catch (e) { card.querySelector('#z3-gres').textContent = e.message; }
+      }
+      card.querySelector('#z3-ggo').onclick = search; search();
+    },
+    loc: function () {
+      if (!navigator.geolocation) return toast('No location on this device');
+      toast('Getting location… 📍');
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        sendBody('[location]' + pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6));
+      }, function () { toast('Location blocked'); });
+    },
+    vid: function () { recordVideoMessage(); },
+    sched: function () {
+      var card = showCard('<h3>⏰ Schedule message</h3>' +
+        '<input class="field" id="z3-sb" placeholder="Message">' +
+        '<input class="field" id="z3-st" type="datetime-local">' +
+        '<button class="btn" id="z3-sgo" style="width:100%">Schedule</button>');
+      card.querySelector('#z3-sgo').onclick = async function () {
+        try {
+          await api('/api/v3/scheduled', { method: 'POST', body: JSON.stringify({
+            to: currentChat.id,
+            body: card.querySelector('#z3-sb').value,
+            sendAt: new Date(card.querySelector('#z3-st').value).toISOString(),
+          })});
+          hideCard(); toast('Scheduled ⏰');
+        } catch (e) { toast(e.message); }
+      };
+    },
+    disappear: function () {
+      var opts = [[0, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']];
+      var card = showCard('<h3>💨 Disappearing messages</h3>' + opts.map(function (o) {
+        return '<button class="btn" data-s="' + o[0] + '" style="width:100%;margin:4px 0">' + o[1] + '</button>';
+      }).join(''));
+      card.querySelectorAll('[data-s]').forEach(function (b) {
+        b.onclick = async function () {
+          try {
+            await api('/api/v3/disappear', { method: 'POST', body: JSON.stringify({
+              peerId: currentChat.id, seconds: Number(b.dataset.s) }) });
+            toast('Disappearing: ' + b.textContent + ' 💨');
+          } catch (e) { toast(e.message); }
+          hideCard();
+        };
+      });
+    },
+    folder: function () {
+      var name = prompt('Folder name (Family, Friends, empty = remove):', folders[currentChat.id] || '');
+      if (name === null) return;
+      api('/api/v3/folders', { method: 'POST', body: JSON.stringify({ contactId: currentChat.id, folder: name }) })
+        .then(loadFolders).catch(function (e) { toast(e.message); });
+    },
+    leave: async function () {
+      try {
+        await api('/api/v3/groups/' + currentGroup.id + '/leave', { method: 'POST', body: '{}' });
+        closeGroup(); toast('Left group 🚪');
+      } catch (e) { toast(e.message); }
+    },
+  };
+
+  /* ---------- round video messages ---------- */
+  function recordVideoMessage() {
+    if (!navigator.mediaDevices || !window.MediaRecorder) return toast('No camera recording here');
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } }, audio: true })
+      .then(function (stream) {
+        var chunks = [];
+        var rec = new MediaRecorder(stream);
+        rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+        var started = Date.now();
+        rec.onstop = function () {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          var blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
+          var reader = new FileReader();
+          reader.onload = async function () {
+            try {
+              var d = await api('/api/v3/video', { method: 'POST', body: JSON.stringify({
+                mime: blob.type, dataBase64: String(reader.result).split(',')[1],
+                durationMs: Date.now() - started }) });
+              sendBody('[video]' + d.videoId);
+            } catch (e) { toast(e.message); }
+          };
+          reader.readAsDataURL(blob);
+        };
+        rec.start();
+        toast('Recording ⭕ tap ⋯ → Video again is not needed, stops in 30s…');
+        setTimeout(function () { if (rec.state === 'recording') rec.stop(); }, 30000);
+        var stopBtn = el('<button class="z3-chip" style="position:fixed;bottom:110px;left:50%;transform:translateX(-50%);z-index:90;background:#ff2a4d;color:#fff">⏹️ Send video</button>');
+        document.body.appendChild(stopBtn);
+        stopBtn.onclick = function () { stopBtn.remove(); if (rec.state === 'recording') rec.stop(); };
+      }).catch(function () { toast('Camera blocked. Allow it and try again.'); });
+  }
+
+  /* ---------- groups ---------- */
+  document.getElementById('z3-newgroup').onclick = function () {
+    if (!contacts.length) return toast('Add contacts first');
+    var card = showCard('<h3>👥 New group</h3><input class="field" id="z3-gname" placeholder="Group name">' +
+      contacts.map(function (c) {
+        return '<label class="z3-row"><span>' + esc(c.username) + '</span>' +
+          '<input type="checkbox" data-member="' + c.id + '"></label>';
+      }).join('') + '<button class="btn" id="z3-gcreate" style="width:100%">Create group</button>');
+    card.querySelector('#z3-gcreate').onclick = async function () {
+      var ids = [...card.querySelectorAll('[data-member]:checked')].map(function (x) { return Number(x.dataset.member); });
+      try {
+        var d = await api('/api/v3/groups', { method: 'POST', body: JSON.stringify({
+          name: card.querySelector('#z3-gname').value, memberIds: ids }) });
+        hideCard(); openGroup({ id: d.groupId, name: card.querySelector('#z3-gname').value });
+      } catch (e) { toast(e.message); }
+    };
+  };
+  document.getElementById('z3-groups').onclick = async function () {
+    try {
+      var d = await api('/api/v3/groups');
+      var card = showCard('<h3>👥 Your groups</h3>' + (d.groups.length ? d.groups.map(function (g) {
+        return '<button class="btn" data-group="' + g.id + '" data-name="' + esc(g.name) +
+          '" style="width:100%;margin:4px 0;text-align:left">👥 ' + esc(g.name) +
+          ' <small>(' + g.members + ' people)</small></button>';
+      }).join('') : 'No groups yet. Tap ➕ Group!'));
+      card.querySelectorAll('[data-group]').forEach(function (b) {
+        b.onclick = function () { hideCard(); openGroup({ id: Number(b.dataset.group), name: b.dataset.name }); };
+      });
+    } catch (e) { toast(e.message); }
+  };
+  function openGroup(g) {
+    currentGroup = g; zaiOpen = false; currentChat = null;
+    document.body.classList.add('chat-open');
+    document.getElementById('chat-name').textContent = '👥 ' + g.name;
+    document.getElementById('chat-avatar').textContent = '👥';
+    document.getElementById('chat-status').textContent = 'group chat';
+    document.getElementById('messages').innerHTML = '';
+    showScreen('chat-screen');
+    loadGroupMessages();
+    clearInterval(groupTimer);
+    groupTimer = setInterval(loadGroupMessages, 3000);
+  }
+  function closeGroup() {
+    currentGroup = null; clearInterval(groupTimer);
+    document.body.classList.remove('chat-open');
+    showScreen('home-screen'); refreshHome();
+  }
+  async function loadGroupMessages() {
+    if (!currentGroup) return;
+    try {
+      var d = await api('/api/v3/groups/' + currentGroup.id + '/messages');
+      document.getElementById('chat-status').textContent =
+        d.members.map(function (m) { return m.username; }).join(', ');
+      document.getElementById('typing').textContent =
+        d.typing.length ? d.typing.join(', ') + ' is typing…' : '';
+      var box = document.getElementById('messages');
+      var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+      box.innerHTML = '';
+      d.messages.forEach(function (m) { appendGroupMessage(m); });
+      updatePinBar(d.messages.filter(function (m) { return m.pinned && !m.deleted; }));
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    } catch (e) { /* transient */ }
+  }
+  function appendGroupMessage(m) {
+    var mine = m.sender_id === me.id;
+    var div = document.createElement('div');
+    div.className = 'msg ' + (mine ? 'mine' : 'theirs');
+    div.dataset.gid = m.id;
+    div.innerHTML = (mine ? '' : '<b>' + esc(m.sender_name) + '</b><br>') + renderBody(m.body) +
+      '<span class="time">' + fmtTime(m.created_at) + (m.edited_at ? ' · edited' : '') + '</span>' +
+      msgActions(m.id, mine, true);
+    document.getElementById('messages').appendChild(div);
+    hydrate(div);
+  }
+
+  /* ---------- ZAI chat ---------- */
+  document.getElementById('z3-zai').onclick = async function () {
+    zaiOpen = true; currentGroup = null; currentChat = null;
+    clearInterval(groupTimer);
+    document.body.classList.add('chat-open');
+    document.getElementById('chat-name').textContent = '🤖 ZAI';
+    document.getElementById('chat-avatar').textContent = '🤖';
+    document.getElementById('chat-status').textContent = 'ZaquiAI inside ZMM';
+    showScreen('chat-screen');
+    var box = document.getElementById('messages');
+    box.innerHTML = '';
+    try {
+      var d = await api('/api/v3/zai/history');
+      if (!d.messages.length) appendZai('zai', 'Yooo 😎 I am ZAI, your AI inside ZaquiMessenger. Ask me anything!');
+      d.messages.forEach(function (m) { appendZai(m.role, m.body); });
+      if (d.brain === 'local') appendZai('zai', '(Local brain on. Paste ZAI_API_KEY in EthioDeploy for full AI 🧠)');
+    } catch (e) { toast(e.message); }
+    box.scrollTop = box.scrollHeight;
+  };
+  function appendZai(role, body) {
+    var div = document.createElement('div');
+    div.className = 'msg ' + (role === 'user' ? 'mine' : 'theirs');
+    div.innerHTML = esc(body);
+    document.getElementById('messages').appendChild(div);
+    var box = document.getElementById('messages'); box.scrollTop = box.scrollHeight;
+  }
+  async function sendZai(text) {
+    appendZai('user', text);
+    document.getElementById('typing').textContent = 'ZAI is thinking… 🤖';
+    try {
+      var d = await api('/api/v3/zai', { method: 'POST', body: JSON.stringify({ prompt: text }) });
+      appendZai('zai', d.answer);
+    } catch (e) { appendZai('zai', 'Brain glitch 😭 ' + e.message); }
+    document.getElementById('typing').textContent = '';
+  }
+
+  /* ---------- composer intercept: groups, ZAI, reply ---------- */
+  var composer = document.getElementById('composer-input');
+  var smartBar = el('<div class="z3-smart" id="z3-smart"></div>');
+  composer.parentElement.before(smartBar);
+  document.getElementById('send-btn').addEventListener('click', function (e) {
+    var text = composer.value.trim();
+    if (!text) return;
+    if (zaiOpen || currentGroup) {
+      e.stopImmediatePropagation(); e.preventDefault();
+      composer.value = ''; composer.style.height = 'auto';
+      if (zaiOpen) sendZai(text); else sendBody(replyQuote ? '[reply]' + replyQuote + '\n' + text : text);
+      replyQuote = null;
+    } else if (replyQuote && currentChat) {
+      e.stopImmediatePropagation(); e.preventDefault();
+      composer.value = '';
+      wsSend({ type: 'message', to: currentChat.id, body: '[reply]' + replyQuote + '\n' + text });
+      replyQuote = null;
+    }
+  }, true);
+  composer.addEventListener('input', function () {
+    if (currentGroup) {
+      api('/api/v3/groups/' + currentGroup.id + '/typing', { method: 'POST', body: '{}' }).catch(function () {});
+    }
+  });
+  document.getElementById('back-btn').addEventListener('click', function () {
+    zaiOpen = false; currentGroup = null; clearInterval(groupTimer);
+    pinBar.style.display = 'none';
+  });
+
+  /* ---------- smart replies ---------- */
+  setInterval(async function () {
+    if (!currentChat || zaiOpen || currentGroup) { smartBar.innerHTML = ''; return; }
+    var msgs = document.querySelectorAll('#messages .msg.theirs');
+    if (!msgs.length) return;
+    var last = msgs[msgs.length - 1].textContent.trim();
+    if (smartBar.dataset.for === last) return;
+    smartBar.dataset.for = last;
+    try {
+      var d = await api('/api/v3/zai/smart-replies', { method: 'POST', body: JSON.stringify({ lastMessage: last }) });
+      smartBar.innerHTML = d.replies.map(function (r) {
+        return '<button class="z3-chip" data-smart="' + esc(r) + '">🤖 ' + esc(r) + '</button>';
+      }).join('');
+      smartBar.querySelectorAll('[data-smart]').forEach(function (b) {
+        b.onclick = function () { wsSend({ type: 'message', to: currentChat.id, body: b.dataset.smart }); smartBar.innerHTML = ''; };
+      });
+    } catch (e) { /* offline */ }
+  }, 4000);
+
+  /* ---------- render markers + message actions ---------- */
+  function renderBody(body) {
+    var b = String(body || '');
+    if (b === '[deleted]') return '<i>🚫 This message was deleted</i>';
+    var m;
+    if ((m = b.match(/^\[video\](\d+)$/))) return '<span data-z3-video="' + m[1] + '">⭕ Loading video…</span>';
+    if ((m = b.match(/^\[poll\](\d+)$/))) return '<span class="z3-poll" data-z3-poll="' + m[1] + '">📊 Loading poll…</span>';
+    if ((m = b.match(/^\[gif\](https?:\/\/\S+)$/))) return '<img src="' + esc(m[1]) + '" style="max-width:220px;border-radius:12px;display:block">';
+    if ((m = b.match(/^\[location\](-?[\d.]+),(-?[\d.]+)$/))) {
+      return '📍 <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=' + m[1] + ',' + m[2] + '">Open location</a>';
+    }
+    if (b.startsWith('[reply]')) {
+      var nl = b.indexOf('\n');
+      return '<div class="z3-quote">↩️ ' + esc(b.slice(7, nl)) + '</div>' + esc(b.slice(nl + 1));
+    }
+    return esc(b);
+  }
+  function msgActions(id, mine, isGroup) {
+    if (!id) return '';
+    return '<span class="z3-act" data-z3-reply="' + id + '" title="Reply">↩️</span>' +
+      '<span class="z3-act" data-z3-pin="' + id + '" data-group="' + (isGroup ? 1 : 0) + '" title="Pin">📌</span>' +
+      '<span class="z3-act" data-z3-translate="' + id + '" title="Translate EN/ES">🌐</span>' +
+      (mine ? '<span class="z3-act" data-z3-edit="' + id + '" data-group="' + (isGroup ? 1 : 0) + '" title="Edit">✏️</span>' +
+              '<span class="z3-act" data-z3-del="' + id + '" data-group="' + (isGroup ? 1 : 0) + '" title="Delete for everyone">🗑️</span>' : '');
+  }
+  function updatePinBar(pinned) {
+    if (!pinned.length) { pinBar.style.display = 'none'; return; }
+    var last = pinned[pinned.length - 1];
+    pinBar.style.display = 'block';
+    pinBar.textContent = '📌 ' + String(last.body || '').replace(/^\[[a-z]+\]/, '').slice(0, 90);
+  }
+  async function hydrate(div) {
+    var v = div.querySelector('[data-z3-video]');
+    if (v && !v.dataset.done) {
+      v.dataset.done = 1;
+      try {
+        var d = await api('/api/v3/video/' + v.dataset.z3Video);
+        v.innerHTML = '<video class="z3-round" controls playsinline src="data:' + d.mime + ';base64,' + d.dataBase64 + '"></video>';
+      } catch (e) { v.textContent = '⭕ Video unavailable'; }
+    }
+    var p = div.querySelector('[data-z3-poll]');
+    if (p && !p.dataset.done) { p.dataset.done = 1; loadPoll(p); }
+    // voice speed buttons on 2.0 voice players
+    div.querySelectorAll('audio').forEach(function (a) {
+      if (a.dataset.z3Speed) return; a.dataset.z3Speed = 1;
+      var btn = el('<button class="z3-chip" style="margin-left:6px">1x</button>');
+      btn.onclick = function () {
+        var speeds = [1, 1.5, 2, 0.5];
+        var next = speeds[(speeds.indexOf(a.playbackRate) + 1) % speeds.length];
+        a.playbackRate = next; btn.textContent = next + 'x';
+      };
+      a.after(btn);
+    });
+  }
+  async function loadPoll(span) {
+    try {
+      var d = await api('/api/v3/polls/' + span.dataset.z3Poll);
+      span.innerHTML = '<b>📊 ' + esc(d.question) + '</b>' + d.options.map(function (o, i) {
+        var pct = d.total ? Math.round(100 * d.counts[i] / d.total) : 0;
+        return '<button data-choice="' + i + '" class="' + (d.myChoice === i ? 'mine' : '') + '">' +
+          esc(o) + ' — ' + d.counts[i] + ' (' + pct + '%)</button>';
+      }).join('') + '<small>' + d.total + ' votes</small>';
+      span.querySelectorAll('[data-choice]').forEach(function (b) {
+        b.onclick = async function () {
+          await api('/api/v3/polls/' + span.dataset.z3Poll + '/vote',
+            { method: 'POST', body: JSON.stringify({ choice: Number(b.dataset.choice) }) });
+          span.dataset.done = ''; loadPoll(span);
+        };
+      });
+    } catch (e) { span.textContent = '📊 Poll unavailable'; }
+  }
+
+  // Enhance 1:1 bubbles as they appear (markers, actions, ticks).
+  var observer = new MutationObserver(function () {
+    document.querySelectorAll('#messages .msg').forEach(function (div) {
+      if (div.dataset.z3) { hydrate(div); return; }
+      if (currentGroup || zaiOpen) return;
+      div.dataset.z3 = 1;
+      var text = div.textContent.trim();
+      if (/^\[(video|poll|gif|location|reply|deleted)/.test(text)) {
+        var time = div.querySelector('.time');
+        div.innerHTML = renderBody(text.replace(/\s*\d{1,2}:\d{2}.*$/, '')) +
+          (time ? '<span class="time">' + esc(time.textContent) + '</span>' : '');
+      }
+      if (div.dataset.mid) {
+        div.insertAdjacentHTML('beforeend', msgActions(div.dataset.mid, div.classList.contains('mine'), false));
+      }
+      hydrate(div);
+    });
+  });
+  observer.observe(document.getElementById('messages'), { childList: true, subtree: true });
+
+  // Delegated message actions.
+  document.getElementById('messages').addEventListener('click', async function (e) {
+    var t = e.target;
+    var bubble = t.closest('.msg');
+    try {
+      if (t.dataset.z3Reply) {
+        replyQuote = bubble.textContent.trim().slice(0, 80);
+        composer.focus(); toast('Replying ↩️ type and send');
+      } else if (t.dataset.z3Pin) {
+        await api((t.dataset.group === '1' ? '/api/v3/group-messages/' : '/api/v3/msg/') + t.dataset.z3Pin + '/pin',
+          { method: 'POST', body: '{}' });
+        toast('Pinned 📌'); if (currentGroup) loadGroupMessages(); else refreshMeta();
+      } else if (t.dataset.z3Edit) {
+        var next = prompt('Edit message:', bubble.textContent.trim());
+        if (next) {
+          await api((t.dataset.group === '1' ? '/api/v3/group-messages/' : '/api/v3/msg/') + t.dataset.z3Edit + '/edit',
+            { method: 'POST', body: JSON.stringify({ body: next }) });
+          toast('Edited ✏️'); if (currentGroup) loadGroupMessages();
+          else if (currentChat) loadHistory(currentChat, false);
+        }
+      } else if (t.dataset.z3Del) {
+        if (!confirm('Delete for everyone?')) return;
+        await api((t.dataset.group === '1' ? '/api/v3/group-messages/' : '/api/v3/msg/') + t.dataset.z3Del + '/delete',
+          { method: 'POST', body: '{}' });
+        toast('Deleted 🗑️'); if (currentGroup) loadGroupMessages();
+        else if (currentChat) loadHistory(currentChat, false);
+      } else if (t.dataset.z3Translate) {
+        var original = bubble.textContent.trim();
+        var to = /[áéíóúñ¿¡]|\b(hola|gracias|qué|cómo)\b/i.test(original) ? 'en' : 'es';
+        var d = await api('/api/v3/translate', { method: 'POST', body: JSON.stringify({ text: original, to: to }) });
+        bubble.insertAdjacentHTML('beforeend', '<div class="z3-quote">🌐 ' + esc(d.translated) + '</div>');
+      }
+    } catch (err) { toast(err.message); }
+  });
+
+  /* read ticks + pinned bar for 1:1 (meta poll while chat open) */
+  async function refreshMeta() {
+    if (!currentChat || zaiOpen || currentGroup) return;
+    try {
+      var d = await api('/api/v3/meta/' + currentChat.id);
+      var pinned = d.meta.filter(function (m) { return m.pinned && !m.deleted; });
+      pinBar.style.display = pinned.length ? 'block' : 'none';
+      if (pinned.length) pinBar.textContent = '📌 Pinned message in this chat';
+      // last-seen under the name
+      var p = await api('/api/v3/presence/' + currentChat.id).catch(function () { return null; });
+      if (p && !currentChat.online && p.lastSeen) {
+        document.getElementById('chat-status').textContent =
+          '⚪ last seen ' + new Date(p.lastSeen).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      }
+    } catch (e) { /* transient */ }
+  }
+  setInterval(refreshMeta, 8000);
+
+  /* boot */
+  var bootTimer = setInterval(function () {
+    if (loggedIn()) {
+      clearInterval(bootTimer);
+      loadFolders();
+      api('/api/v3/ping', { method: 'POST', body: '{}' }).catch(function () {});
+      api('/api/v3/settings').then(function (s) {
+        if (s.theme) { document.body.dataset.zmmTheme = s.theme; localStorage.setItem('zmm3_theme', s.theme); }
+      }).catch(function () {});
+    }
+  }, 1000);
+})();
+</script>
