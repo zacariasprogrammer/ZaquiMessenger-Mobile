@@ -176,14 +176,16 @@
         try {
           var d = await api('/api/v3/gif?q=' + encodeURIComponent(q));
           card.querySelector('#z3-gres').innerHTML = d.gifs.length
-            ? d.gifs.map(function (u) { return '<img src="' + esc(u) + '" data-gif="' + esc(u) + '">'; }).join('')
-            : 'No GIFs found 😭';
+            ? d.gifs.map(function (u) { return '<img loading="lazy" src="' + esc(u) + '" data-gif="' + esc(u) + '">'; }).join('')
+            : (d.error || 'No GIFs found 😭 try another word');
           card.querySelectorAll('[data-gif]').forEach(function (img) {
             img.onclick = function () { hideCard(); sendBody('[gif]' + img.dataset.gif); };
           });
         } catch (e) { card.querySelector('#z3-gres').textContent = e.message; }
       }
-      card.querySelector('#z3-ggo').onclick = search; search();
+      card.querySelector('#z3-ggo').onclick = search;
+      card.querySelector('#z3-gq').onkeydown = function (e) { if (e.key === 'Enter') search(); };
+      search();
     },
     loc: function () {
       if (!navigator.geolocation) return toast('No location on this device');

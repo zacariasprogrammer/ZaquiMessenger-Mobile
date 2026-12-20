@@ -453,7 +453,6 @@ const fmtTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric',
 let token = localStorage.getItem('zmm_token') || null;
 if (token && window.ZMMNative) ZMMNative.setToken(token);
 let me = JSON.parse(localStorage.getItem('zmm_user') || 'null');
-if (me && window.ZMMNative && ZMMNative.setMe) ZMMNative.setMe(me.id);
 let contacts = [];
 let requests = [];
 let currentChat = null;
@@ -594,7 +593,7 @@ async function doAuth() {
     token = data.token;
     me = data.user;
     localStorage.setItem('zmm_token', token);
-    if (window.ZMMNative) { ZMMNative.setToken(token); if (ZMMNative.setMe) ZMMNative.setMe(me.id); }
+    if (window.ZMMNative) ZMMNative.setToken(token);
     localStorage.setItem('zmm_user', JSON.stringify(me));
     enterApp();
   } catch (err) {
@@ -613,7 +612,6 @@ $('logout-btn').addEventListener('click', () => {
   $('chat-name').textContent = 'ZaquiMessenger';
   $('chat-status').textContent = t('pickContact');
   $('messages').innerHTML = '';
-  if (window.ZMMNative && ZMMNative.clearToken) ZMMNative.clearToken();
   localStorage.removeItem('zmm_token');
   localStorage.removeItem('zmm_user');
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
@@ -1604,14 +1602,16 @@ document.getElementById('video-btn').after(_dashBtn);
         try {
           var d = await api('/api/v3/gif?q=' + encodeURIComponent(q));
           card.querySelector('#z3-gres').innerHTML = d.gifs.length
-            ? d.gifs.map(function (u) { return '<img src="' + esc(u) + '" data-gif="' + esc(u) + '">'; }).join('')
-            : 'No GIFs found 😭';
+            ? d.gifs.map(function (u) { return '<img loading="lazy" src="' + esc(u) + '" data-gif="' + esc(u) + '">'; }).join('')
+            : (d.error || 'No GIFs found 😭 try another word');
           card.querySelectorAll('[data-gif]').forEach(function (img) {
             img.onclick = function () { hideCard(); sendBody('[gif]' + img.dataset.gif); };
           });
         } catch (e) { card.querySelector('#z3-gres').textContent = e.message; }
       }
-      card.querySelector('#z3-ggo').onclick = search; search();
+      card.querySelector('#z3-ggo').onclick = search;
+      card.querySelector('#z3-gq').onkeydown = function (e) { if (e.key === 'Enter') search(); };
+      search();
     },
     loc: function () {
       if (!navigator.geolocation) return toast('No location on this device');
