@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZMM Phone Companion</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#05060f;color:#eaf6ff;font-family:system-ui,Arial,sans-serif;padding:20px 16px 40px}
+.wrap{max-width:560px;margin:0 auto}
+.logo{font-size:34px;font-weight:900;letter-spacing:2px;text-align:center;text-shadow:3px 0 #ff2456,-3px 0 #00d5ff}
+.sub{color:#9fd8ff;text-align:center;margin:8px 0 20px;line-height:1.5}
+.panel{background:#0b1026;border:3px solid #00d5ff;border-radius:20px;padding:18px;margin:16px 0;box-shadow:5px 0 0 rgba(255,36,86,.5),-5px 0 0 rgba(0,213,255,.4)}
+.hidden{display:none!important}
+label{display:block;font-weight:800;margin:14px 0 6px;color:#cfeeff}
+input,select{width:100%;font-size:19px;padding:13px;border-radius:14px;border:3px solid #00d5ff;background:#05060f;color:#fff}
+#pairingCode{font-size:30px;text-align:center;letter-spacing:8px}
+button{display:block;width:100%;margin:12px 0;font-size:19px;font-weight:900;padding:15px;border-radius:16px;border:3px solid #00d5ff;background:#140a1e;color:#fff;cursor:pointer}
+button.primary{border-color:#2ee66b}
+button.danger{border-color:#ff2456}
+button:disabled{opacity:.45}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row button{margin:6px 0}
+.videos{position:relative}
+#remoteVideo{width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border:3px solid #00d5ff;border-radius:16px}
+#localVideo{position:absolute;right:10px;bottom:10px;width:32%;aspect-ratio:3/4;object-fit:cover;background:#000;border:3px solid #ff2456;border-radius:14px}
+#incoming{border-color:#2ee66b;text-align:center}
+#incomingTitle{font-size:24px;font-weight:900;line-height:1.35}
+#log{background:#05060f;border:2px solid #234;border-radius:14px;padding:12px;min-height:110px;max-height:240px;overflow:auto;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.note{color:#8fa3bf;line-height:1.55;font-size:15px;text-align:center}
+.account{color:#7dff9a;font-weight:800;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">ZMM COMPANION</div>
+  <div class="sub">Your phone is the mic, camera + controller.<br>The TV is the screen + speakers.</div>
+  <p class="note"><b>Keep this tab open during the call.</b> Your phone is the mic/camera/controller, and the TV is the screen+speakers. If you close this tab, the call and the TV mirror stop.</p>
+
+  <section id="loginPanel" class="panel">
+    <label for="username">Your ZMM username</label>
+    <input id="username" autocomplete="username" placeholder="Your username">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button id="loginBtn" class="primary">Log in</button>
+  </section>
+
+  <section id="mainPanel" class="panel hidden">
+    <div class="account" id="accountName"></div>
+    <label for="friendSelect">Friend to call</label>
+    <select id="friendSelect"></select>
+    <label for="tvUsername">TV receiver username (a different account than your phone)</label>
+    <input id="tvUsername" placeholder="Username logged in on the TV" autocomplete="off">
+    <label for="pairingCode">Pairing code from the TV</label>
+    <input id="pairingCode" inputmode="numeric" maxlength="7" placeholder="123 456" autocomplete="off">
+    <div class="row">
+      <button id="voiceBtn" class="primary">Voice call friend</button>
+      <button id="videoBtn" class="primary">Video call friend</button>
+    </div>
+    <button id="mirrorBtn">Mirror this call to TV</button>
+    <div class="videos">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <video id="localVideo" autoplay playsinline muted></video>
+    </div>
+    <div class="row">
+      <button id="muteBtn">Mute</button>
+      <button id="cameraBtn">Camera off</button>
+    </div>
+    <button id="hangupBtn" class="danger">Hang up</button>
+    <button id="logoutBtn">Log out</button>
+  </section>
+
+  <section id="incoming" class="panel hidden">
+    <div id="incomingTitle">Incoming call</div>
+    <div class="row">
+      <button id="acceptBtn" class="primary">Accept</button>
+      <button id="declineBtn" class="danger">Decline</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <label>Status</label>
+    <div id="log" aria-live="polite"></div>
+  </section>
+</div>
+
+<script>
+'use strict';
+const CONFIG_URL = 'https://zacariasprogrammer.github.io/ZaquiMessenger-Mobile/config.json';
+const DOORS = {
+  main: 'https://zaquimessengermobile-server.ethiodeploy.app',
+  backup: 'https://zaquimessengermobile-server.ethiodeploy.xyz'
+};
+const TOKEN_KEY = 'zmm_companion_token';
+const $ = id => document.getElementById(id);
+const els = {
+  loginPanel: $('loginPanel'), mainPanel: $('mainPanel'), incoming: $('incoming'),
+  username: $('username'), password: $('password'), loginBtn: $('loginBtn'),
+  accountName: $('accountName'), friendSelect: $('friendSelect'),
+  tvUsername: $('tvUsername'), pairingCode: $('pairingCode'),
+  voiceBtn: $('voiceBtn'), videoBtn: $('videoBtn'), mirrorBtn: $('mirrorBtn'),
+  remoteVideo: $('remoteVideo'), localVideo: $('localVideo'),
+  muteBtn: $('muteBtn'), cameraBtn: $('cameraBtn'),
+  hangupBtn: $('hangupBtn'), logoutBtn: $('logoutBtn'),
+  incomingTitle: $('incomingTitle'), acceptBtn: $('acceptBtn'), declineBtn: $('declineBtn'),
+  log: $('log')
+};
+
+let baseUrl = DOORS.main;
+let token = localStorage.getItem(TOKEN_KEY) || '';
+let me = null;
+let contacts = [];
+let ws = null;
+let pingTimer = null;
+let reconnectTimer = null;
+let reconnectDelay = 1000;
+let wantWs = false;
+
+let pcFriend = null;
+let pcTv = null;
+let friendId = null;
+let friendUsername = '';
+let tvId = null;
+let localStream = null;
+let remoteStream = null;
+let callVideo = false;
+let incomingOffer = null; // {from, data}
+let friendIceQueue = [];
+let tvIceQueue = [];
+let tvSenderTrackIds = new Set();
+let mirrorStarted = false;
+let mirrorRenegotiatePending = false;
+let muted = false;
+let cameraOff = false;
+
+function log(message) {
+  const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  els.log.textContent += '[' + time + '] ' + message + '\n';
+  els.log.scrollTop = els.log.scrollHeight;
+}
+function userIdOf(u) { return u && (u.id || u._id || u.userId || u.user_id); }
+function userNameOf(u) { return (u && (u.username || u.name || u.displayName)) || ''; }
+function contactById(id) { return contacts.find(c => String(userIdOf(c)) === String(id)) || null; }
+function contactByUsername(name) {
+  const wanted = String(name || '').trim().toLowerCase();
+  return contacts.find(c => userNameOf(c).toLowerCase() === wanted) || null;
+}
+function pairingCodeValue() { return els.pairingCode.value.replace(/\D/g, ''); }
+
+async function resolveDoor() {
+  try {
+    const r = await fetch(CONFIG_URL, { cache: 'no-store' });
+    if (r.ok) {
+      const cfg = await r.json();
+      baseUrl = (cfg && cfg.server === 'backup') ? DOORS.backup : DOORS.main;
+    }
+  } catch (e) { baseUrl = DOORS.main; }
+  return baseUrl;
+}
+async function api(path, options) {
+  await resolveDoor();
+  const opts = options || {};
+  opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (token) opts.headers.Authorization = 'Bearer ' + token;
+  const r = await fetch(baseUrl + path, opts);
+  let data = null;
+  try { data = await r.json(); } catch (e) { data = null; }
+  if (!r.ok) throw new Error((data && (data.error || data.message)) || ('Request failed (' + r.status + ')'));
+  return data;
+}
+function sanitizeIceServers(list) {
+  if (!Array.isArray(list)) return [];
+  const clean = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    let urls = entry.urls || entry.url;
+    if (typeof urls === 'string') urls = [urls];
+    if (!Array.isArray(urls)) continue;
+    urls = urls.filter(u => typeof u === 'string' && /^(stun|turn|turns):/i.test(u));
+    if (!urls.length) continue;
+    const out = { urls: urls };
+    if (typeof entry.username === 'string') out.username = entry.username;
+    if (typeof entry.credential === 'string') out.credential = entry.credential;
+    clean.push(out);
+  }
+  return clean;
+}
+async function fetchIceServers() {
+  try {
+    const data = await api('/api/ice');
+    return sanitizeIceServers(data && data.iceServers);
+  } catch (e) { return []; }
+}
+function normalizeDescription(kind, sdp) {
+  if (sdp && typeof sdp === 'object' && typeof sdp.sdp === 'string') {
+    return { type: sdp.type || kind, sdp: sdp.sdp };
+  }
+  return { type: kind, sdp: String(sdp || '') };
+}
+function sendSignal(to, data) {
+  if (ws && ws.readyState === WebSocket.OPEN && to) {
+    ws.send(JSON.stringify({ type: 'call', to: to, data: data }));
+    return true;
+  }
+  log('Not connected yet — that message could not be sent.');
+  return false;
+}
+
+function fillContacts() {
+  els.friendSelect.innerHTML = '';
+  for (const contact of contacts) {
+    const id = userIdOf(contact);
+    const name = userNameOf(contact);
+    if (!id || !name) continue;
+    const option = document.createElement('option');
+    option.value = String(id);
+    option.textContent = name;
+    els.friendSelect.appendChild(option);
+  }
+  if (!els.friendSelect.options.length) log('No contacts loaded yet.');
+}
+async function loadMe() {
+  const data = await api('/api/me');
+  me = data && data.user;
+  contacts = (data && Array.isArray(data.contacts)) ? data.contacts : [];
+  if (!me) throw new Error('Your account did not load.');
+  els.accountName.textContent = 'Logged in as ' + userNameOf(me);
+  fillContacts();
+  els.loginPanel.classList.add('hidden');
+  els.mainPanel.classList.remove('hidden');
+}
+async function login() {
+  const username = els.username.value.trim();
+  const password = els.password.value;
+  if (!username || !password) { log('Type your username and password first.'); return; }
+  els.loginBtn.disabled = true;
+  try {
+    const data = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: username, password: password })
+    });
+    if (!data || !data.token) throw new Error('Login worked but no token came back.');
+    token = data.token;
+    localStorage.setItem(TOKEN_KEY, token);
+    els.password.value = '';
+    await loadMe();
+    log('Logged in. Pick a friend, type the TV code, then call.');
+    connectWs();
+  } catch (e) {
+    log('Login failed: ' + e.message);
+  } finally {
+    els.loginBtn.disabled = false;
+  }
+}
+async function autoLogin() {
+  if (!token) { log('Log in as Zacarias to start.'); return; }
+  try {
+    await loadMe();
+    log('Welcome back. Pick a friend, type the TV code, then call.');
+    connectWs();
+  } catch (e) {
+    token = '';
+    localStorage.removeItem(TOKEN_KEY);
+    log('Saved login expired. Log in again.');
+  }
+}
+function logout() {
+  hangup(false);
+  wantWs = false;
+  clearTimeout(reconnectTimer);
+  clearInterval(pingTimer);
+  if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+  token = '';
+  me = null;
+  contacts = [];
+  localStorage.removeItem(TOKEN_KEY);
+  els.mainPanel.classList.add('hidden');
+  els.loginPanel.classList.remove('hidden');
+  log('Logged out.');
+}
+
+async function connectWs() {
+  if (!token) return;
+  wantWs = true;
+  await resolveDoor();
+  if (!wantWs || !token) return;
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+  const wsUrl = baseUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:') +
+    '/ws?token=' + encodeURIComponent(token);
+  ws = new WebSocket(wsUrl);
+  ws.onopen = () => {
+    reconnectDelay = 1000;
+    log('Connected to ZaquiMessenger.');
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
+    }, 25000);
+  };
+  ws.onmessage = event => {
+    let msg = null;
+    try { msg = JSON.parse(event.data); } catch (e) { return; }
+    if (msg && msg.type === 'call' && msg.data) handleSignal(msg.from, msg.data);
+  };
+  ws.onclose = () => {
+    clearInterval(pingTimer);
+    ws = null;
+    if (wantWs && token) {
+      log('Connection dropped. Reconnecting…');
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connectWs, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+    }
+  };
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+}
+
+function resolveTv() {
+  const tvName = els.tvUsername.value.trim();
+  const contact = contactByUsername(tvName);
+  if (!contact) {
+    tvId = null;
+    log('Error: TV account "' + tvName + '" is not in your contacts. Add it as a contact first, then mirror again.');
+    return null;
+  }
+  tvId = userIdOf(contact);
+  return tvId;
+}
+async function getLocalStream(video) {
+  if (localStream) return localStream;
+  localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: !!video });
+  els.localVideo.srcObject = localStream;
+  els.localVideo.play().catch(() => {});
+  return localStream;
+}
+async function makePeer(toId, isTv) {
+  const iceServers = await fetchIceServers();
+  const peer = new RTCPeerConnection({ iceServers: iceServers });
+  peer.onicecandidate = event => {
+    if (event.candidate) {
+      sendSignal(toId, { kind: 'ice', candidate: event.candidate.toJSON ? event.candidate.toJSON() : event.candidate });
+    }
+  };
+  if (!isTv) {
+    peer.ontrack = event => {
+      if (!remoteStream) remoteStream = new MediaStream();
+      if (!remoteStream.getTracks().some(t => t.id === event.track.id)) {
+        remoteStream.addTrack(event.track);
+      }
+      els.remoteVideo.srcObject = remoteStream;
+      els.remoteVideo.play().catch(() => {});
+      log('Friend ' + event.track.kind + ' is coming in.');
+      // A friend track that arrives after mirroring started must be
+      // added to the TV connection too, with a fresh offer to the TV.
+      if (pcTv) addTrackToTv(event.track, true);
+    };
+    peer.onconnectionstatechange = () => log('Friend call connection: ' + peer.connectionState);
+  } else {
+    peer.onconnectionstatechange = () => log('TV mirror connection: ' + peer.connectionState);
+  }
+  return peer;
+}
+async function flushQueue(peer, queue) {
+  if (!peer || !peer.remoteDescription) return queue;
+  for (const candidate of queue) {
+    try { await peer.addIceCandidate(candidate); } catch (e) {}
+  }
+  return [];
+}
+
+async function startCall(video) {
+  const selectedId = els.friendSelect.value;
+  const selectedName = els.friendSelect.options[els.friendSelect.selectedIndex]
+    ? els.friendSelect.options[els.friendSelect.selectedIndex].textContent : '';
+  if (!selectedId) { log('Pick a friend first.'); return; }
+  if (pcFriend) { log('A call is already going. Hang up first.'); return; }
+  friendId = selectedId;
+  friendUsername = selectedName;
+  callVideo = !!video;
+  try {
+    log('Asking for ' + (video ? 'mic + camera' : 'mic') + '…');
+    const stream = await getLocalStream(video);
+    pcFriend = await makePeer(friendId, false);
+    stream.getTracks().forEach(track => pcFriend.addTrack(track, stream));
+    const offer = await pcFriend.createOffer();
+    await pcFriend.setLocalDescription(offer);
+    sendSignal(friendId, { kind: 'offer', sdp: {type: pcFriend.localDescription.type, sdp: pcFriend.localDescription.sdp}, video: callVideo });
+    log((video ? 'Video' : 'Voice') + ' calling ' + friendUsername + '…');
+    await startMirror();
+  } catch (e) {
+    log('Could not start the call: ' + e.message);
+    hangup(false);
+  }
+}
+async function acceptIncoming() {
+  if (!incomingOffer) return;
+  const from = incomingOffer.from;
+  const data = incomingOffer.data;
+  incomingOffer = null;
+  els.incoming.classList.add('hidden');
+  friendId = from;
+  const contact = contactById(from);
+  friendUsername = contact ? userNameOf(contact) : 'Friend';
+  callVideo = !!data.video;
+  try {
+    log('Asking for ' + (callVideo ? 'mic + camera' : 'mic') + '…');
+    const stream = await getLocalStream(callVideo);
+    pcFriend = await makePeer(friendId, false);
+    stream.getTracks().forEach(track => pcFriend.addTrack(track, stream));
+    await pcFriend.setRemoteDescription(normalizeDescription('offer', data.sdp));
+    friendIceQueue = await flushQueue(pcFriend, friendIceQueue);
+    const answer = await pcFriend.createAnswer();
+    await pcFriend.setLocalDescription(answer);
+    sendSignal(friendId, { kind: 'answer', sdp: {type: pcFriend.localDescription.type, sdp: pcFriend.localDescription.sdp}, video: callVideo });
+    log('Call with ' + friendUsername + ' is live. Keep this tab open.');
+    await startMirror();
+  } catch (e) {
+    log('Could not answer: ' + e.message);
+    sendSignal(from, { kind: 'decline' });
+    hangup(false);
+  }
+}
+function declineIncoming() {
+  if (!incomingOffer) return;
+  sendSignal(incomingOffer.from, { kind: 'decline' });
+  log('Declined the incoming call.');
+  incomingOffer = null;
+  els.incoming.classList.add('hidden');
+}
+
+function addTrackToTv(track, renegotiate) {
+  if (!pcTv || tvSenderTrackIds.has(track.id)) return false;
+  pcTv.addTrack(track);
+  tvSenderTrackIds.add(track.id);
+  if (renegotiate) renegotiateTv();
+  return true;
+}
+async function sendTvOffer() {
+  const code = pairingCodeValue();
+  const offer = await pcTv.createOffer();
+  await pcTv.setLocalDescription(offer);
+  sendSignal(tvId, {
+    kind: 'offer',
+    sdp: {type: pcTv.localDescription.type, sdp: pcTv.localDescription.sdp},
+    video: true,
+    receiverCode: code,
+    mirrorOf: friendUsername
+  });
+}
+async function renegotiateTv() {
+  if (!pcTv) return;
+  if (pcTv.signalingState !== 'stable') { mirrorRenegotiatePending = true; return; }
+  try {
+    await sendTvOffer();
+    log('Sent the new friend track to the TV.');
+  } catch (e) {
+    log('TV mirror update failed: ' + e.message);
+  }
+}
+async function startMirror() {
+  if (mirrorStarted) return;
+  if (!localStream) { log('Start or accept a call first — then the TV mirror can start.'); return; }
+  const code = pairingCodeValue();
+  if (code.length !== 6) {
+    log('Type the 6-digit pairing code from the TV, then tap "Mirror this call to TV".');
+    return;
+  }
+  if (!resolveTv()) return;
+  try {
+    pcTv = await makePeer(tvId, true);
+    localStream.getTracks().forEach(track => addTrackToTv(track, false));
+    if (remoteStream) remoteStream.getTracks().forEach(track => addTrackToTv(track, false));
+    mirrorStarted = true;
+    await sendTvOffer();
+    log('Mirroring to the TV (' + els.tvUsername.value.trim() + ') with code ' + code + '.');
+  } catch (e) {
+    log('Could not start the TV mirror: ' + e.message);
+    if (pcTv) { try { pcTv.close(); } catch (err) {} pcTv = null; }
+    mirrorStarted = false;
+    tvSenderTrackIds.clear();
+  }
+}
+
+async function handleTvSignal(data) {
+  if (data.kind === 'answer') {
+    if (!pcTv) return;
+    try {
+      await pcTv.setRemoteDescription(normalizeDescription('answer', data.sdp));
+      tvIceQueue = await flushQueue(pcTv, tvIceQueue);
+      log('TV accepted the mirror. Watch the big screen.');
+      if (mirrorRenegotiatePending) {
+        mirrorRenegotiatePending = false;
+        await renegotiateTv();
+      }
+    } catch (e) { log('TV answer problem: ' + e.message); }
+  } else if (data.kind === 'ice') {
+    if (!pcTv || !pcTv.remoteDescription) { tvIceQueue.push(data.candidate || null); return; }
+    try { await pcTv.addIceCandidate(data.candidate || null); } catch (e) {}
+  } else if (data.kind === 'hangup' || data.kind === 'decline') {
+    log('TV mirror ended (' + data.kind + '). The friend call is still on your phone.');
+    if (pcTv) { try { pcTv.close(); } catch (e) {} pcTv = null; }
+    mirrorStarted = false;
+    mirrorRenegotiatePending = false;
+    tvSenderTrackIds.clear();
+    tvIceQueue = [];
+  }
+}
+async function handleFriendSignal(from, data) {
+  if (data.kind === 'offer') {
+    if (pcFriend || incomingOffer) {
+      sendSignal(from, { kind: 'decline' });
+      log('Another call came in while you are busy — declined it.');
+      return;
+    }
+    incomingOffer = { from: from, data: data };
+    const contact = contactById(from);
+    const name = contact ? userNameOf(contact) : 'Someone';
+    els.incomingTitle.textContent = name + ' is ' + (data.video ? 'video' : 'voice') + ' calling you';
+    els.incoming.classList.remove('hidden');
+    log('Incoming ' + (data.video ? 'video' : 'voice') + ' call from ' + name + '.');
+    return;
+  }
+  if (data.kind === 'answer') {
+    if (!pcFriend) return;
+    try {
+      await pcFriend.setRemoteDescription(normalizeDescription('answer', data.sdp));
+      friendIceQueue = await flushQueue(pcFriend, friendIceQueue);
+      log(friendUsername + ' answered. Keep this tab open.');
+    } catch (e) { log('Friend answer problem: ' + e.message); }
+  } else if (data.kind === 'ice') {
+    if (!pcFriend || !pcFriend.remoteDescription) { friendIceQueue.push(data.candidate || null); return; }
+    try { await pcFriend.addIceCandidate(data.candidate || null); } catch (e) {}
+  } else if (data.kind === 'hangup' || data.kind === 'decline') {
+    log(friendUsername ? (friendUsername + ' ended the call (' + data.kind + ').') : ('Call ended (' + data.kind + ').'));
+    hangup(true);
+  }
+}
+function handleSignal(from, data) {
+  if (!from || !data || !data.kind) return;
+  // Route by sender: the TV account only ever answers the mirror;
+  // everyone else is the friend side of the call.
+  const knownTvId = tvId || (contactByUsername(els.tvUsername.value.trim())
+    ? userIdOf(contactByUsername(els.tvUsername.value.trim())) : null);
+  if (knownTvId && String(from) === String(knownTvId)) handleTvSignal(data);
+  else handleFriendSignal(from, data);
+}
+
+function hangup(notify) {
+  if (notify !== false) {
+    if (friendId && pcFriend) sendSignal(friendId, { kind: 'hangup' });
+    if (tvId && pcTv) sendSignal(tvId, { kind: 'hangup' });
+  }
+  if (pcFriend) { try { pcFriend.close(); } catch (e) {} pcFriend = null; }
+  if (pcTv) { try { pcTv.close(); } catch (e) {} pcTv = null; }
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+    localStream = null;
+  }
+  remoteStream = null;
+  friendId = null;
+  friendUsername = '';
+  incomingOffer = null;
+  friendIceQueue = [];
+  tvIceQueue = [];
+  tvSenderTrackIds.clear();
+  mirrorStarted = false;
+  mirrorRenegotiatePending = false;
+  muted = false;
+  cameraOff = false;
+  els.muteBtn.textContent = 'Mute';
+  els.cameraBtn.textContent = 'Camera off';
+  els.remoteVideo.srcObject = null;
+  els.localVideo.srcObject = null;
+  els.incoming.classList.add('hidden');
+}
+function toggleMute() {
+  if (!localStream) { log('No call yet — nothing to mute.'); return; }
+  muted = !muted;
+  localStream.getAudioTracks().forEach(track => { track.enabled = !muted; });
+  els.muteBtn.textContent = muted ? 'Unmute' : 'Mute';
+  log(muted ? 'Mic muted.' : 'Mic on.');
+}
+function toggleCamera() {
+  if (!localStream || !localStream.getVideoTracks().length) {
+    log('No camera track in this call (voice call, or camera not started).');
+    return;
+  }
+  cameraOff = !cameraOff;
+  localStream.getVideoTracks().forEach(track => { track.enabled = !cameraOff; });
+  els.cameraBtn.textContent = cameraOff ? 'Camera on' : 'Camera off';
+  log(cameraOff ? 'Camera off.' : 'Camera on.');
+}
+
+els.loginBtn.addEventListener('click', login);
+els.password.addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+els.logoutBtn.addEventListener('click', logout);
+els.voiceBtn.addEventListener('click', () => startCall(false));
+els.videoBtn.addEventListener('click', () => startCall(true));
+els.mirrorBtn.addEventListener('click', startMirror);
+els.pairingCode.addEventListener('change', () => { if (localStream && !mirrorStarted) startMirror(); });
+els.acceptBtn.addEventListener('click', acceptIncoming);
+els.declineBtn.addEventListener('click', declineIncoming);
+els.muteBtn.addEventListener('click', toggleMute);
+els.cameraBtn.addEventListener('click', toggleCamera);
+els.hangupBtn.addEventListener('click', () => { hangup(true); log('Hung up. Phone and TV are reset.'); });
+autoLogin();
+</script>
+</body>
+</html>

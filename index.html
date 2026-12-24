@@ -262,13 +262,14 @@
   <!-- Home / contacts -->
   <div id="home-screen" class="screen">
     <div class="header">
-      <div class="title">ZaquiMessenger <span style="font-size:12px;opacity:.65;font-weight:600">v3.0.0</span></div>
+      <div class="title">ZaquiMessenger <span style="font-size:12px;opacity:.65;font-weight:600">v3.1.0</span></div>
       <div id="conn-dot" class="conn-dot"></div>
       <div class="spacer"></div>
       <button id="notif-btn" class="icon-btn" title="Notifications">🔔</button>
       <button id="lang-btn" class="icon-btn" title="Language / Idioma">🌐</button>
       <button id="logout-btn" class="icon-btn" title="Log out">⏻</button>
     </div>
+    <a href="companion.html" id="receiver-btn" style="display:block;margin:10px 14px;padding:14px;border-radius:16px;background:linear-gradient(90deg,#00c2ff,#ff2a4d);color:#fff;font-weight:800;font-size:17px;text-align:center;text-decoration:none">📞 Receiver — call on TV</a>
     <div id="contacts-list"></div>
     <div class="add-row">
       <input id="add-username" class="field" autocapitalize="none">
@@ -302,7 +303,7 @@
   <div id="dash-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:70;align-items:center;justify-content:center;padding:20px">
     <div style="background:#12122a;border:1px solid #3a3a7a;border-radius:20px;padding:24px;max-width:420px;width:100%;color:#fff">
       <h2 style="margin:0 0 6px">Server dashboard</h2>
-      <p style="color:#9a9ac4;margin:0 0 6px">ZaquiMessenger Mobile v3.0.0</p>
+      <p style="color:#9a9ac4;margin:0 0 6px">ZaquiMessenger Mobile v3.1.0</p>
       <p style="color:#9a9ac4;margin:0 0 16px">Main first, backup only when main is down. No surveillance, ever.</p>
       <div id="dash-status" style="margin-bottom:16px">Checking…</div>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('backup')">Use backup domain</button>
@@ -1473,7 +1474,7 @@ document.getElementById('video-btn').after(_dashBtn);
     '<button class="z3-chip" id="z3-zai">🤖 ZAI</button>' +
     '<button class="z3-chip" id="z3-groups">👥 Groups</button>' +
     '<button class="z3-chip" id="z3-newgroup">➕ Group</button>' +
-    '<button class="z3-chip" id="z3-settings">⚙️ 3.0</button>' +
+    '<button class="z3-chip" id="z3-settings">⚙️ 3.1</button>' +
     '<span id="z3-folders"></span></div>');
   contactsList.before(bar);
 
@@ -1516,7 +1517,7 @@ document.getElementById('video-btn').after(_dashBtn);
     var s = { theme: 'glitch', read_receipts: true, show_online: true };
     try { s = await api('/api/v3/settings'); } catch (e) {}
     var themes = ['glitch', 'neon-blue', 'neon-red', 'matrix', 'sunset', 'mono'];
-    var card = showCard('<h3>⚙️ ZMM 3.0 settings <span style="font-size:12px;opacity:.65">v3.0.0</span></h3>' +
+    var card = showCard('<h3>⚙️ ZMM 3.1 settings <span style="font-size:12px;opacity:.65">v3.1.0</span></h3>' +
       '<div class="z3-row"><span>🎨 Theme</span><select id="z3-theme" class="field" style="width:auto">' +
       themes.map(function (x) { return '<option' + (x === s.theme ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
       '<div class="z3-row"><span>✓✓ Read receipts</span><input type="checkbox" id="z3-rr"' + (s.read_receipts ? ' checked' : '') + '></div>' +
