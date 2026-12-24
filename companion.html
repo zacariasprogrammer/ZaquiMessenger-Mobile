@@ -50,18 +50,14 @@ button:disabled{opacity:.45}
   <section id="mainPanel" class="panel hidden">
     <div class="account" id="accountName"></div>
 
-    <div class="step">Step 2 — TV account + code</div>
-    <label for="tvUsername">TV account (a DIFFERENT account, logged in on the TV Receiver screen)</label>
-    <input id="tvUsername" value="zaquitest" autocomplete="off">
-    <p class="note">Example: phone = you, TV = zaquitest. The TV account can never be your own phone account.</p>
-    <label for="pairingCode">6-digit code showing on the TV</label>
+    <div class="step">Step 2 — Type TV code</div>
+    <label for="pairingCode">Type TV code (6 digits showing on the TV, or scan the TV QR)</label>
     <input id="pairingCode" inputmode="numeric" maxlength="7" placeholder="123 456" autocomplete="off">
 
-    <div class="step">Step 3 — Pick who to call</div>
-    <label for="friendSelect">Friend to call (not the TV account)</label>
+    <div class="step">Step 3 — Pick a friend, then call + TV</div>
+    <label for="friendSelect">Friend to call</label>
     <select id="friendSelect"></select>
 
-    <div class="step">Step 4 — Call + mirror together</div>
     <div class="row">
       <button id="voiceBtn" class="primary">📞 Voice call + TV</button>
       <button id="videoBtn" class="primary">🎥 Video call + TV</button>
@@ -81,7 +77,7 @@ button:disabled{opacity:.45}
 
   <section id="incoming" class="panel hidden">
     <div id="incomingTitle">Incoming call</div>
-    <p class="note">Accepting also mirrors to the TV (Step 2 code must be filled in).</p>
+    <p class="note">Accepting also mirrors to the TV (Step 2 TV code must be filled in).</p>
     <div class="row">
       <button id="acceptBtn" class="primary">Accept + TV</button>
       <button id="declineBtn" class="danger">Decline</button>
@@ -104,20 +100,22 @@ button:disabled{opacity:.45}
      late friend tracks go in with replaceTrack — no renegotiation,
      no "SDP is modified in a non-acceptable way".
    - Friend PC is never touched after its offer/answer.
-   - TV account defaults to zaquitest, can never equal phone account
-     or the friend; auto contact-request if missing. */
+   - Code-only pairing: user types/scans (?code=) the 6-digit TV code.
+     Mirror target is derived internally as 'tvreceiver'+code and
+     auto-added via POST /api/contacts/request. No account field shown. */
 const CONFIG_URL = 'https://zacariasprogrammer.github.io/ZaquiMessenger-Mobile/config.json';
 const DOORS = {
   main: 'https://zaquimessengermobile-server.ethiodeploy.app',
   backup: 'https://zaquimessengermobile-server.ethiodeploy.xyz'
 };
 const TOKEN_KEY = 'zmm_companion_token';
+const CODE_KEY = 'zmm_receiver_code';
 const $ = id => document.getElementById(id);
 const els = {
   loginPanel: $('loginPanel'), mainPanel: $('mainPanel'), incoming: $('incoming'),
   username: $('username'), password: $('password'), loginBtn: $('loginBtn'),
   accountName: $('accountName'), friendSelect: $('friendSelect'),
-  tvUsername: $('tvUsername'), pairingCode: $('pairingCode'),
+  pairingCode: $('pairingCode'),
   voiceBtn: $('voiceBtn'), videoBtn: $('videoBtn'),
   remoteVideo: $('remoteVideo'), localVideo: $('localVideo'),
   muteBtn: $('muteBtn'), cameraBtn: $('cameraBtn'),
@@ -165,6 +163,25 @@ function contactByUsername(name) {
   return contacts.find(c => userNameOf(c).toLowerCase() === wanted) || null;
 }
 function pairingCodeValue() { return els.pairingCode.value.replace(/\D/g, ''); }
+function tvReceiverUsername() { return 'tvreceiver' + pairingCodeValue(); }
+function isReceiverName(name) { return String(name || '').trim().toLowerCase().startsWith('tvreceiver'); }
+function rememberCode() {
+  const code = pairingCodeValue();
+  if (code.length === 6) localStorage.setItem(CODE_KEY, code);
+}
+function prefillCode() {
+  const params = new URLSearchParams(location.search);
+  let code = (params.get('code') || '').replace(/\D/g, '');
+  if (code.length !== 6) {
+    const tvParam = (params.get('tv') || '').replace(/\D/g, '');
+    if (tvParam.length === 6) code = tvParam;
+  }
+  if (code.length !== 6) code = (localStorage.getItem(CODE_KEY) || '').replace(/\D/g, '');
+  if (code.length === 6) {
+    els.pairingCode.value = code;
+    localStorage.setItem(CODE_KEY, code);
+  }
+}
 
 async function resolveDoor() {
   try {
@@ -226,7 +243,6 @@ function sendSignal(to, data) {
 }
 
 function fillContacts() {
-  const tvName = els.tvUsername.value.trim().toLowerCase();
   const previous = els.friendSelect.value;
   els.friendSelect.innerHTML = '';
   for (const contact of contacts) {
@@ -234,7 +250,7 @@ function fillContacts() {
     const name = userNameOf(contact);
     if (!id || !name) continue;
     if (me && String(id) === String(userIdOf(me))) continue;
-    if (name.toLowerCase() === tvName) continue; // TV account is not the friend
+    if (isReceiverName(name)) continue; // hidden TV receivers are not friends
     const option = document.createElement('option');
     option.value = String(id);
     option.textContent = name;
@@ -244,7 +260,7 @@ function fillContacts() {
     els.friendSelect.value = previous;
   }
   if (!els.friendSelect.options.length) {
-    log('No friend to call yet — add a contact in normal ZaquiMessenger first (the TV account does not count as the friend).');
+    log('No friend to call yet — add a contact in normal ZaquiMessenger first.');
   }
 }
 async function loadMe() {
@@ -272,7 +288,7 @@ async function login() {
     localStorage.setItem(TOKEN_KEY, token);
     els.password.value = '';
     await loadMe();
-    log('✅ Step 1 done. Now Step 2: TV account (zaquitest) + the code on the TV. Step 3: pick a friend. Step 4: one tap calls + mirrors.');
+    log('✅ Step 1 done. Step 2: type the TV code. Step 3: pick a friend and tap call + TV.');
     connectWs();
   } catch (e) {
     log('Login failed: ' + e.message);
@@ -284,7 +300,7 @@ async function autoLogin() {
   if (!token) { log('Step 1: log in with your phone account to start.'); return; }
   try {
     await loadMe();
-    log('Welcome back. Step 2: TV account + code. Step 3: friend. Step 4: call + TV.');
+    log(pairingCodeValue().length === 6 ? 'Welcome back — last TV code remembered. Step 3: pick a friend and tap call + TV.' : 'Welcome back. Step 2: type the TV code. Step 3: pick a friend and tap call + TV.');
     connectWs();
   } catch (e) {
     token = '';
@@ -344,19 +360,17 @@ async function connectWs() {
 
 /* ---- Step 2 validation + auto-add TV contact ---- */
 async function ensureTvContact() {
-  const tvName = els.tvUsername.value.trim();
-  if (!tvName) { log('Step 2: type the TV account name (example: zaquitest).'); return null; }
-  if (me && tvName.toLowerCase() === userNameOf(me).toLowerCase()) {
-    log('❌ TV account cannot be your own phone account (' + userNameOf(me) + '). Log in on the TV Receiver screen with a different account, like zaquitest, and put that name here.');
-    return null;
-  }
+  const code = pairingCodeValue();
+  if (code.length !== 6) { log('Step 2: type the 6-digit TV code first.'); return null; }
+  rememberCode();
+  const tvName = tvReceiverUsername();
   let contact = contactByUsername(tvName);
   if (contact) { tvId = userIdOf(contact); return tvId; }
-  // Not a contact yet: try the same contact-request API the normal
-  // website uses (POST /api/contacts/request {username}).
-  log('TV account "' + tvName + '" is not in your contacts — sending it a contact request automatically…');
+  // Hidden receiver for this code: auto-add via the normal
+  // contact-request API (POST /api/contacts/request {username}).
+  log('Connecting to your TV…');
   try {
-    const data = await api('/api/contacts/request', {
+    await api('/api/contacts/request', {
       method: 'POST',
       body: JSON.stringify({ username: tvName })
     });
@@ -364,13 +378,13 @@ async function ensureTvContact() {
     contact = contactByUsername(tvName);
     if (contact) {
       tvId = userIdOf(contact);
-      log('✅ TV account "' + tvName + '" is now your contact.');
+      log('✅ TV connected.');
       return tvId;
     }
-    log('📨 Contact request sent to "' + tvName + '", but it must be accepted first. Exact steps: 1) Open normal ZaquiMessenger, 2) log in as ' + tvName + ', 3) accept the contact request from ' + userNameOf(me) + ', 4) log the TV Receiver back in as ' + tvName + ', 5) come back here and tap call again.');
+    log('📺 TV not ready yet — make sure the TV Receiver screen is open showing this code, wait a few seconds, then tap call again.');
     return null;
   } catch (e) {
-    log('Could not add TV account "' + tvName + '": ' + e.message + ' — check the spelling matches the account logged in on the TV.');
+    log('Could not connect to the TV (' + e.message + '). Check the code matches the TV, then tap call again.');
     return null;
   }
 }
@@ -385,8 +399,8 @@ function validateSetup(friendIdValue, friendNameValue) {
     log('❌ You cannot call your own phone account. Pick a friend.');
     return false;
   }
-  if (friendNameValue && friendNameValue.trim().toLowerCase() === els.tvUsername.value.trim().toLowerCase()) {
-    log('❌ The friend cannot be the TV account. TV = screen (zaquitest), friend = the person you are calling.');
+  if (friendNameValue && isReceiverName(friendNameValue)) {
+    log('❌ Pick a real friend to call — the TV is just the screen.');
     return false;
   }
   return true;
@@ -479,7 +493,7 @@ async function startMirror() {
       receiverCode: pairingCodeValue(),
       mirrorOf: friendUsername
     });
-    log('📺 Mirroring to the TV (' + els.tvUsername.value.trim() + ') — watch the big screen.');
+    log('📺 Mirroring to the TV — watch the big screen.');
     return true;
   } catch (e) {
     // Mirror failure must never kill the friend call.
@@ -516,7 +530,7 @@ async function startCall(video) {
   if (!validateSetup(selectedId, selectedName)) return;
   if (!(await ensureTvContact())) return;
   if (String(selectedId) === String(tvId)) {
-    log('❌ The friend cannot be the TV account. Pick a different friend.');
+    log('❌ Pick a real friend to call — the TV is just the screen.');
     return;
   }
   friendId = selectedId;
@@ -554,7 +568,7 @@ async function acceptIncoming() {
   }
   if (!(await ensureTvContact())) return;
   if (String(from) === String(tvId)) {
-    log('That call is from the TV account — declining it. Friends call you, the TV only mirrors.');
+    log('That call is from the TV — declining it. Friends call you, the TV only mirrors.');
     sendSignal(from, { kind: 'decline' });
     incomingOffer = null;
     els.incoming.classList.add('hidden');
@@ -620,7 +634,7 @@ async function handleTvSignal(data) {
     if (!pcTv || !pcTv.remoteDescription) { tvIceQueue.push(data.candidate || null); return; }
     try { await pcTv.addIceCandidate(data.candidate || null); } catch (e) {}
   } else if (data.kind === 'hangup' || data.kind === 'decline') {
-    log('TV mirror ended (' + data.kind + '). The friend call is still on your phone. Check the TV code/account, then hang up and call again to retry the mirror.');
+    log('TV mirror ended (' + data.kind + '). The friend call is still on your phone. Check the TV code, then hang up and call again to retry the mirror.');
     stopMirror();
   }
 }
@@ -656,7 +670,7 @@ async function handleFriendSignal(from, data) {
 }
 function handleSignal(from, data) {
   if (!from || !data || !data.kind) return;
-  const knownTv = contactByUsername(els.tvUsername.value.trim());
+  const knownTv = pairingCodeValue().length === 6 ? contactByUsername(tvReceiverUsername()) : null;
   const knownTvId = tvId || (knownTv ? userIdOf(knownTv) : null);
   if (knownTvId && String(from) === String(knownTvId) && String(from) !== String(friendId)) {
     handleTvSignal(data);
@@ -712,12 +726,13 @@ els.password.addEventListener('keydown', e => { if (e.key === 'Enter') login(); 
 els.logoutBtn.addEventListener('click', logout);
 els.voiceBtn.addEventListener('click', () => startCall(false));
 els.videoBtn.addEventListener('click', () => startCall(true));
-els.tvUsername.addEventListener('change', fillContacts);
+els.pairingCode.addEventListener('input', rememberCode);
 els.acceptBtn.addEventListener('click', acceptIncoming);
 els.declineBtn.addEventListener('click', declineIncoming);
 els.muteBtn.addEventListener('click', toggleMute);
 els.cameraBtn.addEventListener('click', toggleCamera);
 els.hangupBtn.addEventListener('click', () => { hangup(true); log('Hung up. Phone and TV are reset.'); });
+prefillCode();
 autoLogin();
 </script>
 </body>
