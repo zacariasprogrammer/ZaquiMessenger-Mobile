@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ZMM Phone Companion</title>
+<title>ZMM Receiver Companion v3.1</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#05060f;color:#eaf6ff;font-family:system-ui,Arial,sans-serif;padding:20px 16px 40px}
 .wrap{max-width:560px;margin:0 auto}
-.logo{font-size:34px;font-weight:900;letter-spacing:2px;text-align:center;text-shadow:3px 0 #ff2456,-3px 0 #00d5ff}
+.logo{font-size:32px;font-weight:900;letter-spacing:2px;text-align:center;text-shadow:3px 0 #ff2456,-3px 0 #00d5ff}
 .sub{color:#9fd8ff;text-align:center;margin:8px 0 20px;line-height:1.5}
 .panel{background:#0b1026;border:3px solid #00d5ff;border-radius:20px;padding:18px;margin:16px 0;box-shadow:5px 0 0 rgba(255,36,86,.5),-5px 0 0 rgba(0,213,255,.4)}
 .hidden{display:none!important}
+.step{font-size:21px;font-weight:900;color:#7dff9a;margin:4px 0 8px}
 label{display:block;font-weight:800;margin:14px 0 6px;color:#cfeeff}
 input,select{width:100%;font-size:19px;padding:13px;border-radius:14px;border:3px solid #00d5ff;background:#05060f;color:#fff}
 #pairingCode{font-size:30px;text-align:center;letter-spacing:8px}
 button{display:block;width:100%;margin:12px 0;font-size:19px;font-weight:900;padding:15px;border-radius:16px;border:3px solid #00d5ff;background:#140a1e;color:#fff;cursor:pointer}
-button.primary{border-color:#2ee66b}
+button.primary{border-color:#2ee66b;background:#06280f}
 button.danger{border-color:#ff2456}
 button:disabled{opacity:.45}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -26,19 +27,20 @@ button:disabled{opacity:.45}
 #localVideo{position:absolute;right:10px;bottom:10px;width:32%;aspect-ratio:3/4;object-fit:cover;background:#000;border:3px solid #ff2456;border-radius:14px}
 #incoming{border-color:#2ee66b;text-align:center}
 #incomingTitle{font-size:24px;font-weight:900;line-height:1.35}
-#log{background:#05060f;border:2px solid #234;border-radius:14px;padding:12px;min-height:110px;max-height:240px;overflow:auto;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
-.note{color:#8fa3bf;line-height:1.55;font-size:15px;text-align:center}
-.account{color:#7dff9a;font-weight:800;text-align:center}
+#log{background:#05060f;border:2px solid #234;border-radius:14px;padding:12px;min-height:110px;max-height:260px;overflow:auto;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.note{color:#8fa3bf;line-height:1.55;font-size:15px}
+.account{color:#7dff9a;font-weight:800;text-align:center;font-size:18px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="logo">ZMM COMPANION</div>
-  <div class="sub">Your phone is the mic, camera + controller.<br>The TV is the screen + speakers.</div>
-  <p class="note"><b>Keep this tab open during the call.</b> Your phone is the mic/camera/controller, and the TV is the screen+speakers. If you close this tab, the call and the TV mirror stop.</p>
+  <div class="logo">📞 RECEIVER v3.1</div>
+  <div class="sub">Your phone is the mic, camera + controller.<br>The TV is the big screen + speakers.</div>
+  <p class="note" style="text-align:center"><b>Keep this tab open during the call.</b> Close it and the call + TV mirror stop.</p>
 
   <section id="loginPanel" class="panel">
-    <label for="username">Your ZMM username</label>
+    <div class="step">Step 1 — Log in on your phone</div>
+    <label for="username">Your phone account (you)</label>
     <input id="username" autocomplete="username" placeholder="Your username">
     <label for="password">Password</label>
     <input id="password" type="password" autocomplete="current-password">
@@ -47,17 +49,24 @@ button:disabled{opacity:.45}
 
   <section id="mainPanel" class="panel hidden">
     <div class="account" id="accountName"></div>
-    <label for="friendSelect">Friend to call</label>
-    <select id="friendSelect"></select>
-    <label for="tvUsername">TV receiver username (a different account than your phone)</label>
-    <input id="tvUsername" placeholder="Username logged in on the TV" autocomplete="off">
-    <label for="pairingCode">Pairing code from the TV</label>
+
+    <div class="step">Step 2 — TV account + code</div>
+    <label for="tvUsername">TV account (a DIFFERENT account, logged in on the TV Receiver screen)</label>
+    <input id="tvUsername" value="zaquitest" autocomplete="off">
+    <p class="note">Example: phone = you, TV = zaquitest. The TV account can never be your own phone account.</p>
+    <label for="pairingCode">6-digit code showing on the TV</label>
     <input id="pairingCode" inputmode="numeric" maxlength="7" placeholder="123 456" autocomplete="off">
+
+    <div class="step">Step 3 — Pick who to call</div>
+    <label for="friendSelect">Friend to call (not the TV account)</label>
+    <select id="friendSelect"></select>
+
+    <div class="step">Step 4 — Call + mirror together</div>
     <div class="row">
-      <button id="voiceBtn" class="primary">Voice call friend</button>
-      <button id="videoBtn" class="primary">Video call friend</button>
+      <button id="voiceBtn" class="primary">📞 Voice call + TV</button>
+      <button id="videoBtn" class="primary">🎥 Video call + TV</button>
     </div>
-    <button id="mirrorBtn">Mirror this call to TV</button>
+    <p class="note">One tap does both: calls your friend AND mirrors to the TV automatically. No second button.</p>
     <div class="videos">
       <video id="remoteVideo" autoplay playsinline></video>
       <video id="localVideo" autoplay playsinline muted></video>
@@ -72,8 +81,9 @@ button:disabled{opacity:.45}
 
   <section id="incoming" class="panel hidden">
     <div id="incomingTitle">Incoming call</div>
+    <p class="note">Accepting also mirrors to the TV (Step 2 code must be filled in).</p>
     <div class="row">
-      <button id="acceptBtn" class="primary">Accept</button>
+      <button id="acceptBtn" class="primary">Accept + TV</button>
       <button id="declineBtn" class="danger">Decline</button>
     </div>
   </section>
@@ -86,6 +96,16 @@ button:disabled{opacity:.45}
 
 <script>
 'use strict';
+/* ZMM Receiver Companion v3.1
+   Fix notes (2026-12-23 real-test bugs):
+   - Friend call and TV mirror use SEPARATE RTCPeerConnections.
+   - Mirror sends CLONED tracks only; originals stay on the friend PC.
+   - Mirror m-lines are pre-allocated (2 audio + 2 video, sendonly);
+     late friend tracks go in with replaceTrack — no renegotiation,
+     no "SDP is modified in a non-acceptable way".
+   - Friend PC is never touched after its offer/answer.
+   - TV account defaults to zaquitest, can never equal phone account
+     or the friend; auto contact-request if missing. */
 const CONFIG_URL = 'https://zacariasprogrammer.github.io/ZaquiMessenger-Mobile/config.json';
 const DOORS = {
   main: 'https://zaquimessengermobile-server.ethiodeploy.app',
@@ -98,7 +118,7 @@ const els = {
   username: $('username'), password: $('password'), loginBtn: $('loginBtn'),
   accountName: $('accountName'), friendSelect: $('friendSelect'),
   tvUsername: $('tvUsername'), pairingCode: $('pairingCode'),
-  voiceBtn: $('voiceBtn'), videoBtn: $('videoBtn'), mirrorBtn: $('mirrorBtn'),
+  voiceBtn: $('voiceBtn'), videoBtn: $('videoBtn'),
   remoteVideo: $('remoteVideo'), localVideo: $('localVideo'),
   muteBtn: $('muteBtn'), cameraBtn: $('cameraBtn'),
   hangupBtn: $('hangupBtn'), logoutBtn: $('logoutBtn'),
@@ -116,20 +136,19 @@ let reconnectTimer = null;
 let reconnectDelay = 1000;
 let wantWs = false;
 
-let pcFriend = null;
-let pcTv = null;
+let pcFriend = null;   // phone <-> friend (never renegotiated)
+let pcTv = null;       // phone -> TV mirror (separate PC, cloned tracks)
 let friendId = null;
 let friendUsername = '';
 let tvId = null;
 let localStream = null;
 let remoteStream = null;
 let callVideo = false;
-let incomingOffer = null; // {from, data}
+let incomingOffer = null;
 let friendIceQueue = [];
 let tvIceQueue = [];
-let tvSenderTrackIds = new Set();
-let mirrorStarted = false;
-let mirrorRenegotiatePending = false;
+let mirrorSlots = null; // {localAudio, remoteAudio, localVideo, remoteVideo} senders
+let mirrorClones = [];
 let muted = false;
 let cameraOff = false;
 
@@ -207,24 +226,33 @@ function sendSignal(to, data) {
 }
 
 function fillContacts() {
+  const tvName = els.tvUsername.value.trim().toLowerCase();
+  const previous = els.friendSelect.value;
   els.friendSelect.innerHTML = '';
   for (const contact of contacts) {
     const id = userIdOf(contact);
     const name = userNameOf(contact);
     if (!id || !name) continue;
+    if (me && String(id) === String(userIdOf(me))) continue;
+    if (name.toLowerCase() === tvName) continue; // TV account is not the friend
     const option = document.createElement('option');
     option.value = String(id);
     option.textContent = name;
     els.friendSelect.appendChild(option);
   }
-  if (!els.friendSelect.options.length) log('No contacts loaded yet.');
+  if (previous && [...els.friendSelect.options].some(o => o.value === previous)) {
+    els.friendSelect.value = previous;
+  }
+  if (!els.friendSelect.options.length) {
+    log('No friend to call yet — add a contact in normal ZaquiMessenger first (the TV account does not count as the friend).');
+  }
 }
 async function loadMe() {
   const data = await api('/api/me');
   me = data && data.user;
   contacts = (data && Array.isArray(data.contacts)) ? data.contacts : [];
   if (!me) throw new Error('Your account did not load.');
-  els.accountName.textContent = 'Logged in as ' + userNameOf(me);
+  els.accountName.textContent = '📱 Phone account: ' + userNameOf(me);
   fillContacts();
   els.loginPanel.classList.add('hidden');
   els.mainPanel.classList.remove('hidden');
@@ -232,7 +260,7 @@ async function loadMe() {
 async function login() {
   const username = els.username.value.trim();
   const password = els.password.value;
-  if (!username || !password) { log('Type your username and password first.'); return; }
+  if (!username || !password) { log('Step 1: type your phone username and password first.'); return; }
   els.loginBtn.disabled = true;
   try {
     const data = await api('/api/login', {
@@ -244,7 +272,7 @@ async function login() {
     localStorage.setItem(TOKEN_KEY, token);
     els.password.value = '';
     await loadMe();
-    log('Logged in. Pick a friend, type the TV code, then call.');
+    log('✅ Step 1 done. Now Step 2: TV account (zaquitest) + the code on the TV. Step 3: pick a friend. Step 4: one tap calls + mirrors.');
     connectWs();
   } catch (e) {
     log('Login failed: ' + e.message);
@@ -253,10 +281,10 @@ async function login() {
   }
 }
 async function autoLogin() {
-  if (!token) { log('Log in as Zacarias to start.'); return; }
+  if (!token) { log('Step 1: log in with your phone account to start.'); return; }
   try {
     await loadMe();
-    log('Welcome back. Pick a friend, type the TV code, then call.');
+    log('Welcome back. Step 2: TV account + code. Step 3: friend. Step 4: call + TV.');
     connectWs();
   } catch (e) {
     token = '';
@@ -314,20 +342,69 @@ async function connectWs() {
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
 
-function resolveTv() {
+/* ---- Step 2 validation + auto-add TV contact ---- */
+async function ensureTvContact() {
   const tvName = els.tvUsername.value.trim();
-  const contact = contactByUsername(tvName);
-  if (!contact) {
-    tvId = null;
-    log('Error: TV account "' + tvName + '" is not in your contacts. Add it as a contact first, then mirror again.');
+  if (!tvName) { log('Step 2: type the TV account name (example: zaquitest).'); return null; }
+  if (me && tvName.toLowerCase() === userNameOf(me).toLowerCase()) {
+    log('❌ TV account cannot be your own phone account (' + userNameOf(me) + '). Log in on the TV Receiver screen with a different account, like zaquitest, and put that name here.');
     return null;
   }
-  tvId = userIdOf(contact);
-  return tvId;
+  let contact = contactByUsername(tvName);
+  if (contact) { tvId = userIdOf(contact); return tvId; }
+  // Not a contact yet: try the same contact-request API the normal
+  // website uses (POST /api/contacts/request {username}).
+  log('TV account "' + tvName + '" is not in your contacts — sending it a contact request automatically…');
+  try {
+    const data = await api('/api/contacts/request', {
+      method: 'POST',
+      body: JSON.stringify({ username: tvName })
+    });
+    await loadMe();
+    contact = contactByUsername(tvName);
+    if (contact) {
+      tvId = userIdOf(contact);
+      log('✅ TV account "' + tvName + '" is now your contact.');
+      return tvId;
+    }
+    log('📨 Contact request sent to "' + tvName + '", but it must be accepted first. Exact steps: 1) Open normal ZaquiMessenger, 2) log in as ' + tvName + ', 3) accept the contact request from ' + userNameOf(me) + ', 4) log the TV Receiver back in as ' + tvName + ', 5) come back here and tap call again.');
+    return null;
+  } catch (e) {
+    log('Could not add TV account "' + tvName + '": ' + e.message + ' — check the spelling matches the account logged in on the TV.');
+    return null;
+  }
 }
+function validateSetup(friendIdValue, friendNameValue) {
+  const code = pairingCodeValue();
+  if (code.length !== 6) {
+    log('Step 2: type the 6-digit code showing on the TV first.');
+    return false;
+  }
+  if (!friendIdValue) { log('Step 3: pick a friend to call first.'); return false; }
+  if (me && String(friendIdValue) === String(userIdOf(me))) {
+    log('❌ You cannot call your own phone account. Pick a friend.');
+    return false;
+  }
+  if (friendNameValue && friendNameValue.trim().toLowerCase() === els.tvUsername.value.trim().toLowerCase()) {
+    log('❌ The friend cannot be the TV account. TV = screen (zaquitest), friend = the person you are calling.');
+    return false;
+  }
+  return true;
+}
+
 async function getLocalStream(video) {
-  if (localStream) return localStream;
-  localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: !!video });
+  if (localStream) {
+    if (video && !localStream.getVideoTracks().length) {
+      const extra = await navigator.mediaDevices.getUserMedia({ video: true });
+      extra.getVideoTracks().forEach(t => localStream.addTrack(t));
+      els.localVideo.srcObject = localStream;
+    }
+    return localStream;
+  }
+  localStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    video: !!video
+  });
   els.localVideo.srcObject = localStream;
   els.localVideo.play().catch(() => {});
   return localStream;
@@ -349,9 +426,7 @@ async function makePeer(toId, isTv) {
       els.remoteVideo.srcObject = remoteStream;
       els.remoteVideo.play().catch(() => {});
       log('Friend ' + event.track.kind + ' is coming in.');
-      // A friend track that arrives after mirroring started must be
-      // added to the TV connection too, with a fresh offer to the TV.
-      if (pcTv) addTrackToTv(event.track, true);
+      mirrorRemoteTrack(event.track); // replaceTrack only — no renegotiation
     };
     peer.onconnectionstatechange = () => log('Friend call connection: ' + peer.connectionState);
   } else {
@@ -367,25 +442,103 @@ async function flushQueue(peer, queue) {
   return [];
 }
 
+/* ---- TV mirror: separate PC, cloned tracks, fixed m-lines ---- */
+function cloneForMirror(track) {
+  const clone = track.clone();
+  mirrorClones.push(clone);
+  return clone;
+}
+async function startMirror() {
+  if (pcTv) return true;
+  if (!localStream || !tvId) return false;
+  try {
+    pcTv = await makePeer(tvId, true);
+    // Pre-allocate fixed sendonly slots BEFORE the offer:
+    // local audio, friend audio, local video, friend video.
+    // Empty slots get filled later with replaceTrack(clone) —
+    // the SDP shape never changes after the offer.
+    mirrorSlots = {
+      localAudio: pcTv.addTransceiver('audio', { direction: 'sendonly' }).sender,
+      remoteAudio: pcTv.addTransceiver('audio', { direction: 'sendonly' }).sender,
+      localVideo: pcTv.addTransceiver('video', { direction: 'sendonly' }).sender,
+      remoteVideo: pcTv.addTransceiver('video', { direction: 'sendonly' }).sender
+    };
+    const localAudio = localStream.getAudioTracks()[0];
+    const localVideo = localStream.getVideoTracks()[0];
+    if (localAudio) await mirrorSlots.localAudio.replaceTrack(cloneForMirror(localAudio));
+    if (localVideo) await mirrorSlots.localVideo.replaceTrack(cloneForMirror(localVideo));
+    if (remoteStream) {
+      for (const track of remoteStream.getTracks()) await mirrorRemoteTrack(track);
+    }
+    const offer = await pcTv.createOffer();
+    await pcTv.setLocalDescription(offer);
+    sendSignal(tvId, {
+      kind: 'offer',
+      sdp: { type: pcTv.localDescription.type, sdp: pcTv.localDescription.sdp },
+      video: true,
+      receiverCode: pairingCodeValue(),
+      mirrorOf: friendUsername
+    });
+    log('📺 Mirroring to the TV (' + els.tvUsername.value.trim() + ') — watch the big screen.');
+    return true;
+  } catch (e) {
+    // Mirror failure must never kill the friend call.
+    log('TV mirror could not start (' + e.message + '). The friend call keeps going on your phone.');
+    stopMirror();
+    return false;
+  }
+}
+async function mirrorRemoteTrack(track) {
+  if (!pcTv || !mirrorSlots) return;
+  const slot = track.kind === 'audio' ? mirrorSlots.remoteAudio : mirrorSlots.remoteVideo;
+  if (!slot || slot.track) return;
+  try {
+    await slot.replaceTrack(cloneForMirror(track));
+    log('Friend ' + track.kind + ' added to the TV mirror.');
+  } catch (e) {
+    log('Could not add friend ' + track.kind + ' to TV: ' + e.message);
+  }
+}
+function stopMirror() {
+  if (pcTv) { try { pcTv.close(); } catch (e) {} pcTv = null; }
+  mirrorSlots = null;
+  mirrorClones.forEach(t => { try { t.stop(); } catch (e) {} });
+  mirrorClones = [];
+  tvIceQueue = [];
+}
+
+/* ---- Step 4: one tap = call + mirror ---- */
 async function startCall(video) {
+  if (pcFriend) { log('A call is already going. Hang up first.'); return; }
   const selectedId = els.friendSelect.value;
   const selectedName = els.friendSelect.options[els.friendSelect.selectedIndex]
     ? els.friendSelect.options[els.friendSelect.selectedIndex].textContent : '';
-  if (!selectedId) { log('Pick a friend first.'); return; }
-  if (pcFriend) { log('A call is already going. Hang up first.'); return; }
+  if (!validateSetup(selectedId, selectedName)) return;
+  if (!(await ensureTvContact())) return;
+  if (String(selectedId) === String(tvId)) {
+    log('❌ The friend cannot be the TV account. Pick a different friend.');
+    return;
+  }
   friendId = selectedId;
   friendUsername = selectedName;
   callVideo = !!video;
   try {
     log('Asking for ' + (video ? 'mic + camera' : 'mic') + '…');
     const stream = await getLocalStream(video);
+    // Friend PC: tracks added once, before the offer. Never touched again.
     pcFriend = await makePeer(friendId, false);
-    stream.getTracks().forEach(track => pcFriend.addTrack(track, stream));
+    stream.getTracks().forEach(track => {
+      pcFriend.addTransceiver(track, { direction: 'sendrecv', streams: [stream] });
+    });
     const offer = await pcFriend.createOffer();
     await pcFriend.setLocalDescription(offer);
-    sendSignal(friendId, { kind: 'offer', sdp: {type: pcFriend.localDescription.type, sdp: pcFriend.localDescription.sdp}, video: callVideo });
-    log((video ? 'Video' : 'Voice') + ' calling ' + friendUsername + '…');
-    await startMirror();
+    sendSignal(friendId, {
+      kind: 'offer',
+      sdp: { type: pcFriend.localDescription.type, sdp: pcFriend.localDescription.sdp },
+      video: callVideo
+    });
+    log((video ? '🎥 Video' : '📞 Voice') + ' calling ' + friendUsername + ' + mirroring to TV…');
+    await startMirror(); // separate PC + cloned tracks; failure won't kill the call
   } catch (e) {
     log('Could not start the call: ' + e.message);
     hangup(false);
@@ -395,6 +548,18 @@ async function acceptIncoming() {
   if (!incomingOffer) return;
   const from = incomingOffer.from;
   const data = incomingOffer.data;
+  if (pairingCodeValue().length !== 6) {
+    log('Step 2 first: type the 6-digit TV code, then Accept.');
+    return;
+  }
+  if (!(await ensureTvContact())) return;
+  if (String(from) === String(tvId)) {
+    log('That call is from the TV account — declining it. Friends call you, the TV only mirrors.');
+    sendSignal(from, { kind: 'decline' });
+    incomingOffer = null;
+    els.incoming.classList.add('hidden');
+    return;
+  }
   incomingOffer = null;
   els.incoming.classList.add('hidden');
   friendId = from;
@@ -405,13 +570,29 @@ async function acceptIncoming() {
     log('Asking for ' + (callVideo ? 'mic + camera' : 'mic') + '…');
     const stream = await getLocalStream(callVideo);
     pcFriend = await makePeer(friendId, false);
-    stream.getTracks().forEach(track => pcFriend.addTrack(track, stream));
+    // Answerer: set remote first, then attach local tracks to the
+    // transceivers the offer created (same m-lines, no SDP surprise).
     await pcFriend.setRemoteDescription(normalizeDescription('offer', data.sdp));
+    const transceivers = pcFriend.getTransceivers();
+    for (const track of stream.getTracks()) {
+      const match = transceivers.find(t =>
+        t.receiver && t.receiver.track && t.receiver.track.kind === track.kind && !t.sender.track);
+      if (match) {
+        match.direction = 'sendrecv';
+        await match.sender.replaceTrack(track);
+      } else if (track.kind === 'audio') {
+        pcFriend.addTransceiver(track, { direction: 'sendrecv', streams: [stream] });
+      }
+    }
     friendIceQueue = await flushQueue(pcFriend, friendIceQueue);
     const answer = await pcFriend.createAnswer();
     await pcFriend.setLocalDescription(answer);
-    sendSignal(friendId, { kind: 'answer', sdp: {type: pcFriend.localDescription.type, sdp: pcFriend.localDescription.sdp}, video: callVideo });
-    log('Call with ' + friendUsername + ' is live. Keep this tab open.');
+    sendSignal(friendId, {
+      kind: 'answer',
+      sdp: { type: pcFriend.localDescription.type, sdp: pcFriend.localDescription.sdp },
+      video: callVideo
+    });
+    log('Call with ' + friendUsername + ' is live + mirroring to TV. Keep this tab open.');
     await startMirror();
   } catch (e) {
     log('Could not answer: ' + e.message);
@@ -427,81 +608,20 @@ function declineIncoming() {
   els.incoming.classList.add('hidden');
 }
 
-function addTrackToTv(track, renegotiate) {
-  if (!pcTv || tvSenderTrackIds.has(track.id)) return false;
-  pcTv.addTrack(track);
-  tvSenderTrackIds.add(track.id);
-  if (renegotiate) renegotiateTv();
-  return true;
-}
-async function sendTvOffer() {
-  const code = pairingCodeValue();
-  const offer = await pcTv.createOffer();
-  await pcTv.setLocalDescription(offer);
-  sendSignal(tvId, {
-    kind: 'offer',
-    sdp: {type: pcTv.localDescription.type, sdp: pcTv.localDescription.sdp},
-    video: true,
-    receiverCode: code,
-    mirrorOf: friendUsername
-  });
-}
-async function renegotiateTv() {
-  if (!pcTv) return;
-  if (pcTv.signalingState !== 'stable') { mirrorRenegotiatePending = true; return; }
-  try {
-    await sendTvOffer();
-    log('Sent the new friend track to the TV.');
-  } catch (e) {
-    log('TV mirror update failed: ' + e.message);
-  }
-}
-async function startMirror() {
-  if (mirrorStarted) return;
-  if (!localStream) { log('Start or accept a call first — then the TV mirror can start.'); return; }
-  const code = pairingCodeValue();
-  if (code.length !== 6) {
-    log('Type the 6-digit pairing code from the TV, then tap "Mirror this call to TV".');
-    return;
-  }
-  if (!resolveTv()) return;
-  try {
-    pcTv = await makePeer(tvId, true);
-    localStream.getTracks().forEach(track => addTrackToTv(track, false));
-    if (remoteStream) remoteStream.getTracks().forEach(track => addTrackToTv(track, false));
-    mirrorStarted = true;
-    await sendTvOffer();
-    log('Mirroring to the TV (' + els.tvUsername.value.trim() + ') with code ' + code + '.');
-  } catch (e) {
-    log('Could not start the TV mirror: ' + e.message);
-    if (pcTv) { try { pcTv.close(); } catch (err) {} pcTv = null; }
-    mirrorStarted = false;
-    tvSenderTrackIds.clear();
-  }
-}
-
 async function handleTvSignal(data) {
   if (data.kind === 'answer') {
     if (!pcTv) return;
     try {
       await pcTv.setRemoteDescription(normalizeDescription('answer', data.sdp));
       tvIceQueue = await flushQueue(pcTv, tvIceQueue);
-      log('TV accepted the mirror. Watch the big screen.');
-      if (mirrorRenegotiatePending) {
-        mirrorRenegotiatePending = false;
-        await renegotiateTv();
-      }
+      log('✅ TV accepted the mirror. Watch the big screen.');
     } catch (e) { log('TV answer problem: ' + e.message); }
   } else if (data.kind === 'ice') {
     if (!pcTv || !pcTv.remoteDescription) { tvIceQueue.push(data.candidate || null); return; }
     try { await pcTv.addIceCandidate(data.candidate || null); } catch (e) {}
   } else if (data.kind === 'hangup' || data.kind === 'decline') {
-    log('TV mirror ended (' + data.kind + '). The friend call is still on your phone.');
-    if (pcTv) { try { pcTv.close(); } catch (e) {} pcTv = null; }
-    mirrorStarted = false;
-    mirrorRenegotiatePending = false;
-    tvSenderTrackIds.clear();
-    tvIceQueue = [];
+    log('TV mirror ended (' + data.kind + '). The friend call is still on your phone. Check the TV code/account, then hang up and call again to retry the mirror.');
+    stopMirror();
   }
 }
 async function handleFriendSignal(from, data) {
@@ -516,7 +636,7 @@ async function handleFriendSignal(from, data) {
     const name = contact ? userNameOf(contact) : 'Someone';
     els.incomingTitle.textContent = name + ' is ' + (data.video ? 'video' : 'voice') + ' calling you';
     els.incoming.classList.remove('hidden');
-    log('Incoming ' + (data.video ? 'video' : 'voice') + ' call from ' + name + '.');
+    log('Incoming ' + (data.video ? 'video' : 'voice') + ' call from ' + name + '. Fill in Step 2, then Accept + TV.');
     return;
   }
   if (data.kind === 'answer') {
@@ -524,24 +644,25 @@ async function handleFriendSignal(from, data) {
     try {
       await pcFriend.setRemoteDescription(normalizeDescription('answer', data.sdp));
       friendIceQueue = await flushQueue(pcFriend, friendIceQueue);
-      log(friendUsername + ' answered. Keep this tab open.');
+      log('✅ ' + friendUsername + ' answered. Keep this tab open.');
     } catch (e) { log('Friend answer problem: ' + e.message); }
   } else if (data.kind === 'ice') {
     if (!pcFriend || !pcFriend.remoteDescription) { friendIceQueue.push(data.candidate || null); return; }
     try { await pcFriend.addIceCandidate(data.candidate || null); } catch (e) {}
-  } else if (data.kind === 'hangup' || data.kind === 'decline') {
+  } else if (data.kind === 'hangup' || data.kind === 'decline' || data.kind === 'busy') {
     log(friendUsername ? (friendUsername + ' ended the call (' + data.kind + ').') : ('Call ended (' + data.kind + ').'));
     hangup(true);
   }
 }
 function handleSignal(from, data) {
   if (!from || !data || !data.kind) return;
-  // Route by sender: the TV account only ever answers the mirror;
-  // everyone else is the friend side of the call.
-  const knownTvId = tvId || (contactByUsername(els.tvUsername.value.trim())
-    ? userIdOf(contactByUsername(els.tvUsername.value.trim())) : null);
-  if (knownTvId && String(from) === String(knownTvId)) handleTvSignal(data);
-  else handleFriendSignal(from, data);
+  const knownTv = contactByUsername(els.tvUsername.value.trim());
+  const knownTvId = tvId || (knownTv ? userIdOf(knownTv) : null);
+  if (knownTvId && String(from) === String(knownTvId) && String(from) !== String(friendId)) {
+    handleTvSignal(data);
+  } else {
+    handleFriendSignal(from, data);
+  }
 }
 
 function hangup(notify) {
@@ -550,7 +671,7 @@ function hangup(notify) {
     if (tvId && pcTv) sendSignal(tvId, { kind: 'hangup' });
   }
   if (pcFriend) { try { pcFriend.close(); } catch (e) {} pcFriend = null; }
-  if (pcTv) { try { pcTv.close(); } catch (e) {} pcTv = null; }
+  stopMirror();
   if (localStream) {
     localStream.getTracks().forEach(track => track.stop());
     localStream = null;
@@ -560,10 +681,6 @@ function hangup(notify) {
   friendUsername = '';
   incomingOffer = null;
   friendIceQueue = [];
-  tvIceQueue = [];
-  tvSenderTrackIds.clear();
-  mirrorStarted = false;
-  mirrorRenegotiatePending = false;
   muted = false;
   cameraOff = false;
   els.muteBtn.textContent = 'Mute';
@@ -595,8 +712,7 @@ els.password.addEventListener('keydown', e => { if (e.key === 'Enter') login(); 
 els.logoutBtn.addEventListener('click', logout);
 els.voiceBtn.addEventListener('click', () => startCall(false));
 els.videoBtn.addEventListener('click', () => startCall(true));
-els.mirrorBtn.addEventListener('click', startMirror);
-els.pairingCode.addEventListener('change', () => { if (localStream && !mirrorStarted) startMirror(); });
+els.tvUsername.addEventListener('change', fillContacts);
 els.acceptBtn.addEventListener('click', acceptIncoming);
 els.declineBtn.addEventListener('click', declineIncoming);
 els.muteBtn.addEventListener('click', toggleMute);
