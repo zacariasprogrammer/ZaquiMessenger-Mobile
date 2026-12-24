@@ -798,6 +798,15 @@ $('back-btn').addEventListener('click', () => {
 });
 
 async function deleteThisChat() {
+  if (!currentChat && ($('chat-name').textContent || '').includes('ZAI')) {
+    if (!confirm('🗑️ Delete this chat with ZAI?\n\nIt deletes your ZAI history for YOU only.')) return;
+    try {
+      await api('/api/delete-chat', { method: 'POST', body: JSON.stringify({ zai: true }) });
+      $('messages').innerHTML = '';
+      toast('🗑️ ZAI chat deleted for you');
+    } catch (err) { toast(err.message); }
+    return;
+  }
   if (!currentChat) { toast('Pick a contact first'); return; }
   if (!confirm('🗑️ Delete this chat with ' + currentChat.username + '?\n\nIt deletes the messages for YOU only. The other person keeps their copy.')) return;
   try {
