@@ -25,6 +25,8 @@ button:disabled{opacity:.45}
 .videos{position:relative}
 #remoteVideo{width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border:3px solid #00d5ff;border-radius:16px}
 #localVideo{position:absolute;right:10px;bottom:10px;width:32%;aspect-ratio:3/4;object-fit:cover;background:#000;border:3px solid #ff2456;border-radius:14px}
+#localVideo.mirror{transform:scaleX(-1)}
+#tapPlayBtn{border-color:#ffd166;background:#2a2007}
 #incoming{border-color:#2ee66b;text-align:center}
 #incomingTitle{font-size:24px;font-weight:900;line-height:1.35}
 #log{background:#05060f;border:2px solid #234;border-radius:14px;padding:12px;min-height:110px;max-height:260px;overflow:auto;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
@@ -64,13 +66,15 @@ button:disabled{opacity:.45}
     </div>
     <p class="note">One tap does both: calls your friend AND mirrors to the TV automatically. No second button.</p>
     <div class="videos">
-      <video id="remoteVideo" autoplay playsinline></video>
-      <video id="localVideo" autoplay playsinline muted></video>
+      <video id="remoteVideo" autoplay playsinline webkit-playsinline></video>
+      <video id="localVideo" autoplay playsinline webkit-playsinline muted></video>
     </div>
     <div class="row">
       <button id="muteBtn">Mute</button>
       <button id="cameraBtn">Camera off</button>
     </div>
+    <button id="flipBtn">🔄 Flip camera (front / back)</button>
+    <button id="tapPlayBtn" class="hidden">🔊 Tap for sound + picture</button>
     <button id="hangupBtn" class="danger">Hang up</button>
     <button id="logoutBtn">Log out</button>
   </section>
@@ -119,6 +123,7 @@ const els = {
   voiceBtn: $('voiceBtn'), videoBtn: $('videoBtn'),
   remoteVideo: $('remoteVideo'), localVideo: $('localVideo'),
   muteBtn: $('muteBtn'), cameraBtn: $('cameraBtn'),
+  flipBtn: $('flipBtn'), tapPlayBtn: $('tapPlayBtn'),
   hangupBtn: $('hangupBtn'), logoutBtn: $('logoutBtn'),
   incomingTitle: $('incomingTitle'), acceptBtn: $('acceptBtn'), declineBtn: $('declineBtn'),
   log: $('log')
@@ -149,6 +154,8 @@ let mirrorSlots = null; // {localAudio, remoteAudio, localVideo, remoteVideo} se
 let mirrorClones = [];
 let muted = false;
 let cameraOff = false;
+let currentFacing = 'user'; // 'user' = front, 'environment' = back
+let flipping = false;
 
 function log(message) {
   const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -374,12 +381,15 @@ async function ensureTvContact() {
       method: 'POST',
       body: JSON.stringify({ username: tvName })
     });
-    await loadMe();
-    contact = contactByUsername(tvName);
-    if (contact) {
-      tvId = userIdOf(contact);
-      log('✅ TV connected.');
-      return tvId;
+    for (let i = 0; i < 9; i++) {
+      if (i) await new Promise(r => setTimeout(r, 2000));
+      await loadMe();
+      contact = contactByUsername(tvName);
+      if (contact) {
+        tvId = userIdOf(contact);
+        log('✅ TV connected.');
+        return tvId;
+      }
     }
     log('📺 TV not ready yet — make sure the TV Receiver screen is open showing this code, wait a few seconds, then tap call again.');
     return null;
@@ -406,22 +416,227 @@ function validateSetup(friendIdValue, friendNameValue) {
   return true;
 }
 
+/* ---- Camera/mic: fallback chain + plain-language errors ----
+   facingMode/resolution are IDEAL, never exact, so a phone that
+   cannot do 720p front still gives us whatever camera it has.
+   Chain: ideal constraints -> plain video:true -> audio-only
+   (call still goes through, camera can be retried mid-call). */
+function plainMediaError(e, kind) {
+  const name = (e && e.name) || '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return kind === 'camera'
+      ? 'Camera blocked — allow camera in browser settings, then tap Camera on.'
+      : 'Mic blocked — allow microphone in browser settings.';
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return kind === 'camera' ? 'No camera found on this phone.' : 'No mic found on this phone.';
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') {
+    return kind === 'camera'
+      ? 'Camera is busy in another app — close that app, then tap Camera on.'
+      : 'Mic is busy in another app — close that app and try again.';
+  }
+  return (kind === 'camera' ? 'Camera problem: ' : 'Mic problem: ') + ((e && e.message) || name || 'unknown');
+}
+function videoConstraints(facing) {
+  return {
+    facingMode: { ideal: facing },
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30 }
+  };
+}
+async function getCameraTrack(facing) {
+  const attempts = [videoConstraints(facing), { facingMode: { ideal: facing } }, true];
+  let lastErr = null;
+  for (const attempt of attempts) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: attempt });
+      const track = stream.getVideoTracks()[0];
+      if (!track) throw new Error('No video track came back.');
+      track.enabled = true;
+      return track;
+    } catch (e) {
+      lastErr = e;
+      // Permission denied will not change by retrying weaker constraints.
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) break;
+    }
+  }
+  throw lastErr || new Error('Camera unavailable.');
+}
+function prepareVideoEls() {
+  // iOS Safari: muted + playsInline as PROPERTIES (not just attrs)
+  // is what lets the local preview autoplay inline.
+  els.localVideo.muted = true;
+  els.localVideo.playsInline = true;
+  els.localVideo.setAttribute('playsinline', '');
+  els.localVideo.setAttribute('webkit-playsinline', '');
+  els.remoteVideo.playsInline = true;
+  els.remoteVideo.autoplay = true;
+  els.remoteVideo.volume = 1;
+  els.remoteVideo.setAttribute('playsinline', '');
+  els.remoteVideo.setAttribute('webkit-playsinline', '');
+}
+function tryPlay(el) {
+  if (!el || !el.srcObject) return;
+  const p = el.play();
+  if (p && p.catch) {
+    p.catch(() => {
+      if (el === els.remoteVideo) {
+        // Autoplay with sound was blocked: keep the picture (muted)
+        // and offer one tap to unmute, instead of a frozen black box.
+        els.remoteVideo.muted = true;
+        els.remoteVideo.play().catch(() => {});
+        els.tapPlayBtn.classList.remove('hidden');
+        log('Tap "Tap for sound + picture" so you can hear your friend.');
+      }
+    });
+  }
+}
+function showLocalPreview() {
+  prepareVideoEls();
+  els.localVideo.classList.toggle('mirror', currentFacing === 'user');
+  // Re-assigning srcObject is what makes iOS Safari pick up a
+  // swapped (flipped / late) camera track in the preview.
+  els.localVideo.srcObject = null;
+  els.localVideo.srcObject = localStream;
+  tryPlay(els.localVideo);
+}
 async function getLocalStream(video) {
+  prepareVideoEls();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('This browser cannot use the mic/camera. Open this page in Safari or Chrome.');
+  }
   if (localStream) {
-    if (video && !localStream.getVideoTracks().length) {
-      const extra = await navigator.mediaDevices.getUserMedia({ video: true });
-      extra.getVideoTracks().forEach(t => localStream.addTrack(t));
-      els.localVideo.srcObject = localStream;
+    if (video && !localStream.getVideoTracks().some(t => t.readyState === 'live')) {
+      try {
+        const track = await getCameraTrack(currentFacing);
+        track.enabled = !cameraOff;
+        localStream.addTrack(track);
+      } catch (e) {
+        log(plainMediaError(e, 'camera') + ' Continuing voice-only for now.');
+      }
+      showLocalPreview();
     }
     return localStream;
   }
-  localStream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    video: !!video
-  });
-  els.localVideo.srcObject = localStream;
-  els.localVideo.play().catch(() => {});
+  const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+  if (video) {
+    const attempts = [videoConstraints(currentFacing), true];
+    let lastErr = null;
+    for (const attempt of attempts) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: audio, video: attempt });
+        if (stream.getVideoTracks().length) { localStream = stream; break; }
+        lastErr = new Error('No video track came back.');
+        stream.getTracks().forEach(t => t.stop());
+      } catch (e) {
+        lastErr = e;
+        if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) break;
+      }
+    }
+    if (!localStream) {
+      log(plainMediaError(lastErr, 'camera') + ' Starting voice-only — tap Camera on to try again.');
+    }
+  }
+  if (!localStream) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: audio });
+    } catch (e) {
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e2) {
+        throw new Error(plainMediaError(e2, 'mic'));
+      }
+    }
+  }
+  localStream.getTracks().forEach(t => { t.enabled = true; });
+  cameraOff = !localStream.getVideoTracks().length;
+  els.cameraBtn.textContent = cameraOff ? 'Camera on' : 'Camera off';
+  showLocalPreview();
   return localStream;
+}
+function friendVideoSender() {
+  if (!pcFriend) return null;
+  const t = pcFriend.getTransceivers().find(tr =>
+    (tr.sender && tr.sender.track && tr.sender.track.kind === 'video') ||
+    (tr.receiver && tr.receiver.track && tr.receiver.track.kind === 'video'));
+  return t ? t.sender : null;
+}
+/* Put a (late/flipped) camera track everywhere it belongs with
+   replaceTrack only — friend PC + TV mirror, no renegotiation. */
+async function attachLocalVideoTrack(track) {
+  const sender = friendVideoSender();
+  if (sender) {
+    try { await sender.replaceTrack(track); }
+    catch (e) { log('Friend could not get the new camera: ' + e.message); }
+  }
+  if (pcTv && mirrorSlots && mirrorSlots.localVideo) {
+    const oldClone = mirrorSlots.localVideo.track;
+    try {
+      await mirrorSlots.localVideo.replaceTrack(cloneForMirror(track));
+      if (oldClone) {
+        mirrorClones = mirrorClones.filter(t => t !== oldClone);
+        try { oldClone.stop(); } catch (e) {}
+      }
+    } catch (e) { log('TV could not get the new camera: ' + e.message); }
+  }
+}
+async function enableCamera() {
+  if (!localStream) { log('No call yet — start a video call first.'); return; }
+  try {
+    const track = await getCameraTrack(currentFacing);
+    cameraOff = false;
+    track.enabled = true;
+    localStream.getVideoTracks().forEach(t => { localStream.removeTrack(t); t.stop(); });
+    localStream.addTrack(track);
+    await attachLocalVideoTrack(track);
+    els.cameraBtn.textContent = 'Camera off';
+    showLocalPreview();
+    log('🎥 Camera on.');
+  } catch (e) {
+    log(plainMediaError(e, 'camera'));
+  }
+}
+async function flipCamera() {
+  if (flipping) return;
+  if (!localStream) { log('No call yet — start a video call, then flip.'); return; }
+  const old = localStream.getVideoTracks().find(t => t.readyState === 'live');
+  if (!old) { await enableCamera(); return; }
+  const next = currentFacing === 'user' ? 'environment' : 'user';
+  flipping = true;
+  els.flipBtn.disabled = true;
+  // iOS Safari: stop the old camera FIRST, or it hands back the
+  // same camera / refuses the other one.
+  localStream.removeTrack(old);
+  old.stop();
+  let track = null;
+  let usedFacing = next;
+  try {
+    track = await getCameraTrack(next);
+  } catch (e) {
+    log(plainMediaError(e, 'camera') + ' Trying your old camera again…');
+    try {
+      track = await getCameraTrack(currentFacing);
+      usedFacing = currentFacing;
+    } catch (e2) {
+      cameraOff = true;
+      els.cameraBtn.textContent = 'Camera on';
+      showLocalPreview();
+      log(plainMediaError(e2, 'camera'));
+      flipping = false;
+      els.flipBtn.disabled = false;
+      return;
+    }
+  }
+  currentFacing = usedFacing;
+  track.enabled = !cameraOff;
+  localStream.addTrack(track);
+  await attachLocalVideoTrack(track);
+  showLocalPreview();
+  log(currentFacing === 'user' ? '🔄 Front camera.' : '🔄 Back camera.');
+  flipping = false;
+  els.flipBtn.disabled = false;
 }
 async function makePeer(toId, isTv) {
   const iceServers = await fetchIceServers();
@@ -437,8 +652,11 @@ async function makePeer(toId, isTv) {
       if (!remoteStream.getTracks().some(t => t.id === event.track.id)) {
         remoteStream.addTrack(event.track);
       }
+      event.track.enabled = true;
+      event.track.onunmute = () => tryPlay(els.remoteVideo);
+      prepareVideoEls();
       els.remoteVideo.srcObject = remoteStream;
-      els.remoteVideo.play().catch(() => {});
+      tryPlay(els.remoteVideo);
       log('Friend ' + event.track.kind + ' is coming in.');
       mirrorRemoteTrack(event.track); // replaceTrack only — no renegotiation
     };
@@ -459,6 +677,7 @@ async function flushQueue(peer, queue) {
 /* ---- TV mirror: separate PC, cloned tracks, fixed m-lines ---- */
 function cloneForMirror(track) {
   const clone = track.clone();
+  clone.enabled = track.enabled;
   mirrorClones.push(clone);
   return clone;
 }
@@ -505,9 +724,15 @@ async function startMirror() {
 async function mirrorRemoteTrack(track) {
   if (!pcTv || !mirrorSlots) return;
   const slot = track.kind === 'audio' ? mirrorSlots.remoteAudio : mirrorSlots.remoteVideo;
-  if (!slot || slot.track) return;
+  if (!slot) return;
+  if (slot.track && slot.track.id === track.id) return;
+  const oldClone = slot.track;
   try {
     await slot.replaceTrack(cloneForMirror(track));
+    if (oldClone) {
+      mirrorClones = mirrorClones.filter(t => t !== oldClone);
+      try { oldClone.stop(); } catch (e) {}
+    }
     log('Friend ' + track.kind + ' added to the TV mirror.');
   } catch (e) {
     log('Could not add friend ' + track.kind + ' to TV: ' + e.message);
@@ -523,6 +748,7 @@ function stopMirror() {
 
 /* ---- Step 4: one tap = call + mirror ---- */
 async function startCall(video) {
+  prepareVideoEls(); // inside the tap, so iOS lets media play later
   if (pcFriend) { log('A call is already going. Hang up first.'); return; }
   const selectedId = els.friendSelect.value;
   const selectedName = els.friendSelect.options[els.friendSelect.selectedIndex]
@@ -544,6 +770,11 @@ async function startCall(video) {
     stream.getTracks().forEach(track => {
       pcFriend.addTransceiver(track, { direction: 'sendrecv', streams: [stream] });
     });
+    if (callVideo && !stream.getVideoTracks().length) {
+      // Camera fell back to voice-only: pre-allocate the video
+      // m-line so Camera on / Flip later is replaceTrack only.
+      pcFriend.addTransceiver('video', { direction: 'sendrecv' });
+    }
     const offer = await pcFriend.createOffer();
     await pcFriend.setLocalDescription(offer);
     sendSignal(friendId, {
@@ -559,6 +790,7 @@ async function startCall(video) {
   }
 }
 async function acceptIncoming() {
+  prepareVideoEls(); // inside the tap, so iOS lets media play later
   if (!incomingOffer) return;
   const from = incomingOffer.from;
   const data = incomingOffer.data;
@@ -597,6 +829,10 @@ async function acceptIncoming() {
       } else if (track.kind === 'audio') {
         pcFriend.addTransceiver(track, { direction: 'sendrecv', streams: [stream] });
       }
+    }
+    if (callVideo) {
+      const vt = transceivers.find(t => t.receiver && t.receiver.track && t.receiver.track.kind === 'video');
+      if (vt) vt.direction = 'sendrecv'; // empty sender = late camera via replaceTrack
     }
     friendIceQueue = await flushQueue(pcFriend, friendIceQueue);
     const answer = await pcFriend.createAnswer();
@@ -697,6 +933,10 @@ function hangup(notify) {
   friendIceQueue = [];
   muted = false;
   cameraOff = false;
+  flipping = false;
+  els.flipBtn.disabled = false;
+  els.tapPlayBtn.classList.add('hidden');
+  els.remoteVideo.muted = false;
   els.muteBtn.textContent = 'Mute';
   els.cameraBtn.textContent = 'Camera off';
   els.remoteVideo.srcObject = null;
@@ -707,16 +947,23 @@ function toggleMute() {
   if (!localStream) { log('No call yet — nothing to mute.'); return; }
   muted = !muted;
   localStream.getAudioTracks().forEach(track => { track.enabled = !muted; });
+  if (mirrorSlots && mirrorSlots.localAudio && mirrorSlots.localAudio.track) {
+    mirrorSlots.localAudio.track.enabled = !muted;
+  }
   els.muteBtn.textContent = muted ? 'Unmute' : 'Mute';
   log(muted ? 'Mic muted.' : 'Mic on.');
 }
-function toggleCamera() {
-  if (!localStream || !localStream.getVideoTracks().length) {
-    log('No camera track in this call (voice call, or camera not started).');
+async function toggleCamera() {
+  if (!localStream) { log('No call yet — start a video call first.'); return; }
+  if (!localStream.getVideoTracks().some(t => t.readyState === 'live')) {
+    await enableCamera(); // late camera into pre-allocated slots
     return;
   }
   cameraOff = !cameraOff;
   localStream.getVideoTracks().forEach(track => { track.enabled = !cameraOff; });
+  if (mirrorSlots && mirrorSlots.localVideo && mirrorSlots.localVideo.track) {
+    mirrorSlots.localVideo.track.enabled = !cameraOff;
+  }
   els.cameraBtn.textContent = cameraOff ? 'Camera on' : 'Camera off';
   log(cameraOff ? 'Camera off.' : 'Camera on.');
 }
@@ -731,7 +978,22 @@ els.acceptBtn.addEventListener('click', acceptIncoming);
 els.declineBtn.addEventListener('click', declineIncoming);
 els.muteBtn.addEventListener('click', toggleMute);
 els.cameraBtn.addEventListener('click', toggleCamera);
+els.flipBtn.addEventListener('click', flipCamera);
+els.tapPlayBtn.addEventListener('click', () => {
+  prepareVideoEls();
+  els.remoteVideo.muted = false;
+  els.remoteVideo.volume = 1;
+  const p = els.remoteVideo.play();
+  if (p && p.catch) {
+    p.then(() => els.tapPlayBtn.classList.add('hidden'))
+     .catch(() => log('Still blocked — tap again.'));
+  } else {
+    els.tapPlayBtn.classList.add('hidden');
+  }
+  tryPlay(els.localVideo);
+});
 els.hangupBtn.addEventListener('click', () => { hangup(true); log('Hung up. Phone and TV are reset.'); });
+prepareVideoEls();
 prefillCode();
 autoLogin();
 </script>
