@@ -257,6 +257,7 @@
     <div id="auth-error" class="auth-error"></div>
     <button id="auth-submit" class="btn"></button>
     <div class="auth-switch" id="auth-switch"></div>
+    <div class="auth-switch" style="margin-top:10px"><a href="#" onclick="forgotPassword(event)">Forgot password?</a></div>
   </div>
 
   <!-- Home / contacts -->
@@ -309,6 +310,8 @@
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('backup')">Use backup domain</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('main')">Use main domain</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="dashPick('auto')">Auto</button>
+      <button class="primary-btn" style="width:100%;margin:6px 0" onclick="changePassword()">🔑 Change my password</button>
+      <button id="reset-pw-btn" class="primary-btn" style="width:100%;margin:6px 0;background:#7a2aff;display:none" onclick="ownerResetPassword()">🛠️ Reset customer password (owner)</button>
       <button id="wipe-btn" class="primary-btn" style="width:100%;margin:6px 0;background:#ff2a4d;display:none" onclick="wipeAllMessages()">🗑️ Wipe ALL messages (owner)</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="document.getElementById('dash-modal').style.display='none'">Close</button>
     </div>
@@ -2019,5 +2022,29 @@ document.getElementById('video-btn').after(_dashBtn);
 })();
 </script>
 
+
+<script>
+// ZMM password fix UI (phase4): forgot / change / owner reset.
+function forgotPassword(e){ if(e) e.preventDefault();
+  alert('Forgot your password?\n\nPasswords are scrambled on the server, nobody can see your old one.\n\nAsk the owner (Zacarias) to reset it for you. He will give you a temporary password, then you log in and change it in Settings (wrench button, Change my password).'); }
+async function changePassword(){
+  var cur=prompt('Type your CURRENT password:'); if(cur===null) return;
+  var nw=prompt('Type your NEW password (at least 6 characters):'); if(nw===null) return;
+  var nw2=prompt('Type the NEW password again:'); if(nw2===null) return;
+  if(nw!==nw2){ alert('New passwords do not match. Try again.'); return; }
+  try{ var d=await api('/api/change-password',{method:'POST',body:JSON.stringify({currentPassword:cur,newPassword:nw})});
+    alert('✅ '+(d.message||'Password changed.')); }
+  catch(e){ alert('❌ '+e.message); } }
+async function ownerResetPassword(){
+  var u=prompt('Customer username to reset:'); if(!u) return;
+  var pw=prompt('Temporary password for '+u+' (at least 6 characters). Tell them in person, never post it:'); if(pw===null) return;
+  var c=prompt('Type RESET to confirm resetting '+u+':'); if(c!=='RESET'){ alert('Cancelled.'); return; }
+  try{ var d=await api('/api/admin/reset-password',{method:'POST',body:JSON.stringify({username:u.trim(),newPassword:pw,confirm:'RESET'})});
+    alert('✅ '+d.message); }
+  catch(e){ alert('❌ '+e.message); } }
+setInterval(function(){ var b=document.getElementById('reset-pw-btn'); if(!b) return;
+  var owners=['zaquitothebest','zaquitest'];
+  b.style.display=(typeof me!=='undefined'&&me&&owners.includes(String(me.username).toLowerCase()))?'block':'none'; },1000);
+</script>
 </body>
 </html>
