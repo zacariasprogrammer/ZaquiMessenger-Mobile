@@ -268,7 +268,7 @@
       <div class="spacer"></div>
       <button id="notif-btn" class="icon-btn" title="Notifications">🔔</button>
       <button id="lang-btn" class="icon-btn" title="Language / Idioma">🌐</button>
-      <button id="logout-btn" class="icon-btn" title="Log out">⏻</button>
+      <button id="logout-btn" class="icon-btn" title="Log out" aria-label="Log out" style="width:auto;padding:0 12px;font-size:15px;font-weight:800;white-space:nowrap">🚪 Log out</button>
     </div>
     <button id="receiver-btn" onclick="location.href='companion.html'" style="display:block;width:calc(100% - 24px);margin:12px;padding:18px;font-size:20px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--blue2),var(--blue));border:none;border-radius:16px;cursor:pointer;box-shadow:0 4px 18px rgba(0,207,255,.35)">📞 Receiver — call on TV</button>
     <div id="contacts-list"></div>
@@ -313,6 +313,7 @@
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="changePassword()">🔑 Change my password</button>
       <button id="reset-pw-btn" class="primary-btn" style="width:100%;margin:6px 0;background:#7a2aff;display:none" onclick="ownerResetPassword()">🛠️ Reset customer password (owner)</button>
       <button id="wipe-btn" class="primary-btn" style="width:100%;margin:6px 0;background:#ff2a4d;display:none" onclick="wipeAllMessages()">🗑️ Wipe ALL messages (owner)</button>
+      <button id="dash-logout-btn" class="primary-btn" style="width:100%;margin:6px 0;background:#ff2a4d" onclick="confirmLogout()">🚪 Log out</button>
       <button class="primary-btn" style="width:100%;margin:6px 0" onclick="document.getElementById('dash-modal').style.display='none'">Close</button>
     </div>
   </div>
@@ -611,17 +612,30 @@ async function doAuth() {
 $('auth-submit').addEventListener('click', doAuth);
 $('auth-password').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth(); });
 
-$('logout-btn').addEventListener('click', () => {
-  token = null; me = null; currentChat = null;
-  document.body.classList.remove('in-app', 'chat-open');
-  $('chat-name').textContent = 'ZaquiMessenger';
-  $('chat-status').textContent = t('pickContact');
-  $('messages').innerHTML = '';
+async function doLogout(skipConfirm) {
+  if (!skipConfirm && !confirm('🚪 Log out of ZaquiMessenger?\n\nYou will need your username and password to log back in.')) return;
+  // Server endpoint arrives with phase4 kit; until then this 404s and local clear still logs out.
+  try { await api('/api/logout', { method: 'POST', body: '{}' }); } catch (e) { /* local logout still works */ }
+  token = null;
+  me = null;
+  contacts = [];
+  requests = [];
+  currentChat = null;
   localStorage.removeItem('zmm_token');
   localStorage.removeItem('zmm_user');
-  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  try { if (window.ZMMNative && ZMMNative.clearToken) ZMMNative.clearToken(); } catch (e) {}
+  try { if (window.ZMMNative && ZMMNative.setToken) ZMMNative.setToken(''); } catch (e) {}
+  try { if (window.AndroidBridge && AndroidBridge.event) AndroidBridge.event('logout'); } catch (e) {}
+  try { if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.zmm) webkit.messageHandlers.zmm.postMessage({ type: 'logout' }); } catch (e) {}
+  if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
+  document.body.classList.remove('in-app', 'chat-open');
+  var dash = document.getElementById('dash-modal');
+  if (dash) dash.style.display = 'none';
   showScreen('auth-screen');
-});
+  location.reload();
+}
+function confirmLogout() { doLogout(false); }
+$('logout-btn').addEventListener('click', () => doLogout(false));
 
 /* ---------------- WebSocket ---------------- */
 function connectWs() {
@@ -687,7 +701,7 @@ async function refreshHome() {
     requests = data.requests;
     renderContacts();
   } catch (err) {
-    if (String(err.message).includes('Log in')) $('logout-btn').click();
+    if (String(err.message).includes('Log in')) doLogout(true);
   }
 }
 
