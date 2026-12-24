@@ -290,6 +290,7 @@
       <div class="spacer"></div>
       <button id="call-btn" class="icon-btn" title="Voice call">📞</button>
       <button id="video-btn" class="icon-btn" title="Video call">📹</button>
+      <button id="delete-chat-btn" class="icon-btn" title="Delete this chat" aria-label="Delete this chat" onclick="deleteThisChat()">🗑️</button>
     </div>
     <div id="messages"></div>
     <div id="typing"></div>
@@ -796,6 +797,15 @@ $('back-btn').addEventListener('click', () => {
   refreshHome();
 });
 
+async function deleteThisChat() {
+  if (!currentChat) { toast('Pick a contact first'); return; }
+  if (!confirm('🗑️ Delete this chat with ' + currentChat.username + '?\n\nIt deletes the messages for YOU only. The other person keeps their copy.')) return;
+  try {
+    await api('/api/delete-chat', { method: 'POST', body: JSON.stringify({ peerId: currentChat.id }) });
+    $('messages').innerHTML = '';
+    toast('🗑️ Chat deleted for you');
+  } catch (err) { toast(err.message); }
+}
 async function loadHistory(contact, scroll) {
   try {
     const data = await api('/api/messages/' + contact.id);
